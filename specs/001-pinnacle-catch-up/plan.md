@@ -1,7 +1,7 @@
 # Implementation Plan: Pocket, first job: Pinnacle load-board catch-up
 
 **Branch**: `001-pinnacle-catch-up` | **Date**: 18 Dec 2026 | **Spec**: [spec.md](spec.md)
-**Status**: Draft, waiting for Cue's approval
+**Status**: Approved by Cue, 18 Dec 2026 ("ok")
 
 ## Summary
 
