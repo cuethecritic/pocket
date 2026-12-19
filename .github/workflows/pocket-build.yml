@@ -1,0 +1,66 @@
+# ABOUTME: Builds Pocket's release binary on GitHub's Intel and Apple Silicon Mac runners.
+# ABOUTME: Pocket's only workflow: no publishing, no secrets, just a downloadable build.
+name: Pocket build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'Package.swift'
+      - 'Package.resolved'
+      - '.github/workflows/pocket-build.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: pocket-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15-intel
+            arch: x86_64
+          - os: macos-15
+            arch: arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          sw_vers
+          uname -m
+          swift --version
+
+      - name: Build release
+        run: swift build -c release
+
+      - name: Check the binary runs
+        run: |
+          BIN="$(swift build -c release --show-bin-path)/mirroir-mcp"
+          file "$BIN"
+          "$BIN" --version
+
+      - name: Package
+        run: |
+          BIN_DIR="$(swift build -c release --show-bin-path)"
+          mkdir -p dist
+          cp "$BIN_DIR/mirroir-mcp" dist/
+          cp LICENSE NOTICE dist/
+          tar czf "pocket-darwin-${{ matrix.arch }}.tar.gz" -C dist .
+          shasum -a 256 "pocket-darwin-${{ matrix.arch }}.tar.gz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-darwin-${{ matrix.arch }}
+          path: pocket-darwin-${{ matrix.arch }}.tar.gz
+          retention-days: 30
