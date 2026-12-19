@@ -1,0 +1,42 @@
+# ABOUTME: Fails a push that changes code or build files without updating the Pocket Bible.
+# ABOUTME: Also checks the Bible's stated facts against the repo.
+name: Pocket docs
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  bible:
+    name: Bible kept up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Bible facts match the repo
+        run: scripts/pocket/check-bible.sh
+
+      - name: Bible changed with the code
+        env:
+          BEFORE: ${{ github.event.before || github.event.pull_request.base.sha }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            BEFORE=$(git rev-list --max-parents=0 HEAD | tail -1)
+          fi
+          changed=$(git diff --name-only "$BEFORE" "$AFTER")
+          code=$(echo "$changed" | grep -E '^(Sources/|Tests/|crates/|Package\.swift|Package\.resolved|Cargo\.|\.github/|scripts/)' || true)
+          if [ -z "$code" ]; then echo "No code or build changes."; exit 0; fi
+          if echo "$changed" | grep -qx 'docs/POCKET-BIBLE.md'; then echo "Bible updated with the code."; exit 0; fi
+          if git log --format=%B "$BEFORE..$AFTER" | grep -q '^Bible: unchanged because '; then echo "Commit explains why the Bible is unchanged."; exit 0; fi
+          echo "Code or build files changed without docs/POCKET-BIBLE.md:"
+          echo "$code"
+          echo "Update the Bible in the same push, or add 'Bible: unchanged because <reason>' to a commit message."
+          exit 1

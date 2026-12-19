@@ -56,13 +56,20 @@ Not now. A trademark search on "Pocket" (Mozilla used the name for its read-late
 | 18 Dec 2026 | Room to scale: no Cue specifics in the engine; jobs are skills; data leaves through Claude, not Pocket. | Cue |
 | 18 Dec 2026 | Security at the highest level: approval by Mac owner check, locked rules file, skip-all flag removed, message text is data, pinned and reviewed upstream merges, checksum on every build. | Cue |
 | 18 Dec 2026 | Pocket keeps this Bible, updated with every change. | Cue |
+| 18 Dec 2026 | Drift kept down by one home per fact, a push check that the Bible changed with the code, and a script that checks its facts against the repo ("how do we minimize drift in the bible?"). | Cue |
 
 ## Change log
 
-| Date | Change | Commit |
-|---|---|---|
-| 18 Dec 2026 | Imported mirroir-mcp 0.56.0 unchanged, NOTICE, POCKET-CHANGES.md, .gitignore lines for personal settings | 0435654 to 1a9266a |
-| 18 Dec 2026 | Removed upstream automation; added pocket-build.yml (Intel and Apple Silicon builds pass) | 739ecce |
-| 18 Dec 2026 | Spec 001 Pinnacle catch-up, approved | branch 001-pinnacle-catch-up |
-| 18 Dec 2026 | Plan 001 with research, data model, contracts, quickstart | branch 001-pinnacle-catch-up |
-| 18 Dec 2026 | This Bible | branch 001-pinnacle-catch-up |
+Every change to the code lives in [POCKET-CHANGES.md](../POCKET-CHANGES.md) (the license asks for it), newest first. It isn't repeated here, so the two can't disagree.
+
+## Keeping this Bible true
+
+- **One home per fact.** Rules, setup and decisions here; the list of code changes in POCKET-CHANGES.md; how a job works in its spec under `specs/`.
+- **Checked on every push** by `.github/workflows/pocket-docs.yml`: a push that changes code, tests, build files or workflows without changing this Bible fails, unless a commit in the push says `Bible: unchanged because <reason>`.
+- **Facts checked against the repo** by `scripts/pocket/check-bible.sh`: the upstream commit below must match NOTICE, and every workflow file must be named under Facts.
+- **Read first, update in the same commit.** Pocket's instructions for AI assistants say so, and the Bible is re-read against the code before every ship.
+
+## Facts (checked by scripts/pocket/check-bible.sh)
+
+- Upstream commit: 7bf9ed085c5be1957d8f08e13843f3c3b357f5ac
+- Workflows: pocket-build.yml, pocket-docs.yml
