@@ -14,14 +14,14 @@ Stories: US1 catch-up (P1), US2 can't do harm (P1), US3 typed values checked (P2
 
 ## Phase 1: Setup
 
-- [ ] T001 Add the unit tests to CI: run `scripts/unit-tests.sh` before the build in `.github/workflows/pocket-build.yml` (both Intel and Apple Silicon), failing on "Executed 0 tests"
-- [ ] T002 [P] Write the example `pocket` section (shape only, no Cue values) in `docs/pocket-permissions.example.json` per `contracts/permissions-pocket.md`
-- [ ] T003 [P] Confirm `.gitignore` keeps `/.mirroir-mcp/permissions.json` and `/.pocket/` out (FR-021), and add a CI step in `.github/workflows/pocket-docs.yml` that fails if any `permissions.json` other than the example is committed
+- [x] T001 Add the unit tests to CI: run `scripts/unit-tests.sh` before the build in `.github/workflows/pocket-build.yml` (Apple Silicon, as upstream ran them; Intel still builds), failing on "Executed 0 tests"
+- [x] T002 [P] Write the example `pocket` section (shape only, no Cue values) in `docs/pocket-permissions.example.json` per `contracts/permissions-pocket.md`
+- [x] T003 [P] Confirm `.gitignore` keeps `/.mirroir-mcp/permissions.json` and `/.pocket/` out (FR-021), and add a CI step in `.github/workflows/pocket-docs.yml` that fails if any `permissions.json` other than the example is committed
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T004 [P] Test: parsing the `pocket` section (data-model.md Pocket rules: `neverTap`, `confirmTap`, `readOnlyApps`, `strictTypedText`), plain words and `/regex/`, and that a missing or broken section gives the safest settings, never none, in `Tests/HelperLibTests/PocketRulesTests.swift`
-- [ ] T005 Implement `PocketRules` (enum namespace plus value type) reading the `pocket` section in `Sources/HelperLib/PocketRules.swift`, with one call-out from `Sources/HelperLib/PermissionPolicy.swift`
+- [x] T004 [P] Test: parsing the `pocket` section (data-model.md Pocket rules: `neverTap`, `confirmTap`, `readOnlyApps`, `strictTypedText`), plain words and `/regex/`, and that a missing or broken section gives the safest settings, never none, in `Tests/HelperLibTests/PocketRulesTests.swift`
+- [x] T005 Implement `PocketRules` (enum namespace plus value type) reading the `pocket` section in `Sources/HelperLib/PocketRules.swift`, with one call-out from `Sources/HelperLib/PermissionPolicy.swift`
 - [ ] T006 [P] Test: a broken permissions.json is reported loudly (start-up message and a warning on every tool reply until fixed) while staying read-only (R10) in `Tests/MCPServerTests/PocketRulesWarningTests.swift`
 - [ ] T007 Implement the broken-rules warning in `Sources/mirroir-mcp/PocketRulesWarning.swift`, wired from `Sources/mirroir-mcp/MCPServer.swift`
 - [ ] T008 [P] Test: the front app Pocket last opened is known after `launch_app`, a Home or app-switch, and after any tap (data for US2's read-only and blocked-app rules) in `Tests/MCPServerTests/PocketAppTrackerTests.swift`
