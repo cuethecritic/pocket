@@ -1,0 +1,5 @@
+
+# Personal settings never go in this public repo
+.mirroir-mcp/
+.pocket/
+permissions.json
