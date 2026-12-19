@@ -5,6 +5,7 @@ Every change made since is listed here, newest first.
 
 | Date | Change |
 |---|---|
+| 18 Dec 2026 | Added PocketRules (Sources/HelperLib/PocketRules.swift) and a `pocket` field on PermissionConfig (Sources/HelperLib/PermissionPolicy.swift, changed: one field and its init parameter). Tests in Tests/HelperLibTests/PocketRulesTests.swift. pocket-build.yml now runs upstream's unit tests first and runs on feature branches; pocket-docs.yml fails if any permissions.json is committed. |
 | 18 Dec 2026 | Added docs/POCKET-BIBLE.md, the pocket-docs.yml check and scripts/pocket/check-bible.sh so the Bible can't drift from the code. |
 | 18 Dec 2026 | Added Spec Kit (.specify/) and spec 001 Pinnacle catch-up with its plan. |
 | 18 Dec 2026 | Removed mirroir-mcp's GitHub automation (all 13 workflows, Dependabot, funding link): they publish releases, need the maintainer's secrets, and Dependabot opened 7 update requests and 42 runs on the first push. Added one workflow, pocket-build.yml, that only builds the release binary on Intel (macos-15-intel) and Apple Silicon (macos-15) runners and keeps it as a download. Builds without the optional embacle library, so Apple's own OCR is used. |

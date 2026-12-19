@@ -15,6 +15,7 @@
  */
 // ABOUTME: Fail-closed permission engine for MCP tool access control.
 // ABOUTME: Gates mutating tools behind explicit opt-in via CLI flags or JSON config file.
+// Changed for Pocket, 18 Dec 2026: adds the `pocket` field (see POCKET-CHANGES.md).
 
 import Foundation
 
@@ -82,13 +83,16 @@ public struct PermissionConfig: Codable, Sendable {
     /// Driving mode. `PermissionPolicy` reads it from the file on every check,
     /// so switching it on or off needs no restart.
     public var driving: DrivingRules?
+    /// Pocket's own rules (`PocketRules`). Absent means the built-ins.
+    public var pocket: PocketConfig?
 
     public init(
         allow: [String]? = nil, deny: [String]? = nil,
         blockedApps: [String]? = nil, skipElements: [String]? = nil,
         confirmElements: [String]? = nil,
         perApp: [String: AppToolRules]? = nil,
-        driving: DrivingRules? = nil
+        driving: DrivingRules? = nil,
+        pocket: PocketConfig? = nil
     ) {
         self.allow = allow
         self.deny = deny
@@ -97,6 +101,7 @@ public struct PermissionConfig: Codable, Sendable {
         self.confirmElements = confirmElements
         self.perApp = perApp
         self.driving = driving
+        self.pocket = pocket
     }
 }
 

@@ -11,7 +11,7 @@ The master record for Pocket: what it is, how it's built and run, the rules and 
 ## How it's set up
 
 - Imported unchanged from mirroir-mcp commit 7bf9ed0 (version 0.56.0, 18 Dec 2026). NOTICE credits the original; POCKET-CHANGES.md lists every change.
-- Built on GitHub's Mac runners by `.github/workflows/pocket-build.yml`: Intel (`macos-15-intel`, x86_64) and Apple Silicon (`macos-15`, arm64), kept as downloads for 30 days. No secrets, nothing published. Built without the optional embacle library, so Apple's own text recognition is used.
+- Built on GitHub's Mac runners by `.github/workflows/pocket-build.yml`, after upstream's unit tests pass on Apple Silicon (`scripts/unit-tests.sh`, a run of 0 tests fails), on `main` and on feature branches: Intel (`macos-15-intel`, x86_64) and Apple Silicon (`macos-15`, arm64), kept as downloads for 30 days. No secrets, nothing published. Built without the optional embacle library, so Apple's own text recognition is used.
 - Upstream's own automation (13 workflows, Dependabot, funding link) was removed on import: it publishes releases, needs the maintainer's secrets, and Dependabot opened 7 update requests and 42 runs on the first push.
 - Cue's Mac is Intel. The upstream installer ships Apple Silicon only, which is why Pocket builds its own Intel binary.
 - Runs only when the iPhone is locked and near a Mac that is on, with iPhone Mirroring connected. Cue's Mac is off while he drives, so Pocket works at a hotel or at home.
@@ -27,13 +27,14 @@ The master record for Pocket: what it is, how it's built and run, the rules and 
 - **Rename only what users see.** Internal names stay as upstream's so upstream fixes can still be merged. Pocket's own code goes in new `Pocket*` files with the smallest hooks into upstream files.
 - **Keep the original credit.** LICENSE and the original copyright notices stay; changed files are marked; the name "mirroir" and its logo aren't used for Pocket.
 - **Work like engineers.** Spec, plan, tasks, then code (GitHub Spec Kit), each approved by Cue. Every fix ships with a test that fails without it. Work on a branch; main only on Cue's word.
+- **Pocket's own rules live in a `pocket` section of permissions.json** (`Sources/HelperLib/PocketRules.swift`, shape in `docs/pocket-permissions.example.json`). Built-in never-tap and confirm words always apply; the file can add words and read-only apps, never take the built-ins away, so no setting turns the rules off. Plain words match whole words in short, control-sized labels only (4 words or fewer), so a Motive message that mentions "send" isn't mistaken for a Send button; `/regex/` entries match any text.
 - **Every run is logged** without secrets: tool names, outcomes, verified and approval flags only.
 
 ## Jobs
 
 | Job | Status |
 |---|---|
-| Pinnacle load-board catch-up: read every Pinnacle dispatcher thread in Motive into Drive Hub | Spec approved 18 Dec; plan waiting for approval (`specs/001-pinnacle-catch-up/`) |
+| Pinnacle load-board catch-up: read every Pinnacle dispatcher thread in Motive into Drive Hub | Spec, plan and tasks approved 18 Dec; building (`specs/001-pinnacle-catch-up/tasks.md`) |
 | Motive duty-log catch-up | Later |
 | Comdata history into Drive Hub (look only) | Later |
 | Phone-only bio edits (Instagram, TikTok) | Later |
@@ -56,6 +57,7 @@ Not now. A trademark search on "Pocket" (Mozilla used the name for its read-late
 | 18 Dec 2026 | Room to scale: no Cue specifics in the engine; jobs are skills; data leaves through Claude, not Pocket. | Cue |
 | 18 Dec 2026 | Security at the highest level: approval by Mac owner check, locked rules file, skip-all flag removed, message text is data, pinned and reviewed upstream merges, checksum on every build. | Cue |
 | 18 Dec 2026 | Pocket keeps this Bible, updated with every change. | Cue |
+| 18 Dec 2026 | Plan and tasks approved ("ok", "ok"); building starts with groundwork and the safety rules, before the catch-up itself. | Cue |
 | 18 Dec 2026 | Drift kept down by one home per fact, a push check that the Bible changed with the code, and a script that checks its facts against the repo ("how do we minimize drift in the bible?"). | Cue |
 
 ## Change log
