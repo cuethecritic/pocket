@@ -1,14 +1,16 @@
 # ABOUTME: Builds Pocket's release binary on GitHub's Intel and Apple Silicon Mac runners.
-# ABOUTME: Pocket's only workflow: no publishing, no secrets, just a downloadable build.
+# ABOUTME: Unit tests first (scripts/unit-tests.sh), then the builds; no publishing, no secrets.
 name: Pocket build
 
 on:
   push:
-    branches: [main]
+    branches: [main, '0[0-9][0-9]-*']
     paths:
       - 'Sources/**'
       - 'Package.swift'
       - 'Package.resolved'
+      - 'Tests/**'
+      - 'scripts/unit-tests.sh'
       - '.github/workflows/pocket-build.yml'
   workflow_dispatch:
 
@@ -20,8 +22,43 @@ permissions:
   contents: read
 
 jobs:
+  # The same unit tests upstream runs, on Apple Silicon, before anything is built.
+  # Never a bare swift test (it deadlocks); a run that executes 0 tests fails.
+  unit-tests:
+    name: Unit tests
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash  # -eo pipefail, so a failing test fails the step through tee
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone the skills repo the pattern tests read
+        run: |
+          git clone --depth 1 https://github.com/jfarcand/mirroir-skills.git ../mirroir-skills
+          mkdir -p .mirroir-mcp
+          ln -s "$(cd ../mirroir-skills && pwd)" .mirroir-mcp/skills
+
+      - name: Install Pebble (pinned ACME test authority for the issuance test)
+        run: scripts/ci/install-pebble.sh
+
+      - name: Unit tests (XCTest)
+        timeout-minutes: 20
+        run: scripts/unit-tests.sh xctest 2>&1 | tee xctest.log
+
+      - name: Unit tests (Swift Testing)
+        timeout-minutes: 10
+        run: scripts/unit-tests.sh swift-testing 2>&1 | tee swift-testing.log
+
+      - name: Fail on zero tests
+        run: |
+          if grep -q "Executed 0 tests" xctest.log; then echo "XCTest ran 0 tests"; exit 1; fi
+          if grep -Eq "Test run with 0 tests" swift-testing.log; then echo "Swift Testing ran 0 tests"; exit 1; fi
+
   build:
     name: Build (${{ matrix.arch }})
+    needs: unit-tests
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:

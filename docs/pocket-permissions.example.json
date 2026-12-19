@@ -1,0 +1,10 @@
+{
+  "allow": ["tap", "swipe", "scroll_to", "launch_app", "press_back", "press_home"],
+  "blockedApps": ["Wallet", "Cash App", "Zelle", "Mail", "Messages", "<your bank apps>"],
+  "pocket": {
+    "neverTap": ["Send", "Reply", "Accept", "Decline", "Certify", "Sign", "/^(ON|OFF|D|SB|PC|YM)$/", "Transfer", "Pay", "Withdraw", "PIN", "Lock"],
+    "confirmTap": ["Submit", "Confirm", "Post", "Buy", "Order"],
+    "readOnlyApps": ["Motive", "Comdata", "Sidekick", "EFS"],
+    "strictTypedText": true
+  }
+}

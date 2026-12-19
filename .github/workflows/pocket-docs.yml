@@ -20,6 +20,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: No personal settings in the repo
+        run: |
+          found=$(git ls-files | grep -E '(^|/)permissions\.json$' || true)
+          if [ -n "$found" ]; then
+            echo "A permissions.json is committed. Personal settings live only on Cue's Mac; the shape is docs/pocket-permissions.example.json."
+            echo "$found"; exit 1
+          fi
+
       - name: Bible facts match the repo
         run: scripts/pocket/check-bible.sh
 
