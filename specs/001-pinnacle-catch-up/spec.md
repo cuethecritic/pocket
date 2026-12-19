@@ -4,7 +4,7 @@
 
 **Created**: 18 Dec 2026
 
-**Status**: Draft, waiting for Cue's approval
+**Status**: Approved by Cue, 18 Dec 2026 ("1. yes 2. ok 3. ok")
 
 **Input**: Cue's request, 18 Dec 2026: use Pocket (his copy of mirroir-mcp) to fix the Pinnacle load-board problem. Pinnacle dispatchers post runs only as Motive messages, so today Cue has to copy and paste each post into Drive Hub. Pocket reads those messages on his iPhone through iPhone Mirroring and hands them to Drive Hub, read only. The spec also sets Pocket's safety rules and what "Pocket" means as a fork.
 
@@ -123,7 +123,7 @@ What Cue sees says Pocket (its name in the Claude app, its messages, its help); 
 - **FR-004**: Pocket MUST NOT send the same post to Drive Hub twice, including after an interrupted run.
 - **FR-005**: Pocket MUST send every post it reads, runs and notices alike, CDL or not; it MUST NOT filter, summarize or rewrite post text.
 - **FR-006**: The catch-up MUST end with a report: threads checked, posts sent per thread, new threads, and anything that could not be read.
-- **FR-007**: The catch-up MUST run only when Cue asks for it in this first version.
+- **FR-007**: The catch-up MUST run only when Cue asks for it in this first version (Cue, 18 Dec: "ok").
 
 **Safety**
 
@@ -172,8 +172,8 @@ What Cue sees says Pocket (its name in the Claude app, its messages, its help); 
 ## Assumptions
 
 - Claude does the asking: Cue asks in chat, Claude runs Pocket and passes each post to Drive Hub's Pinnacle reader. No new path into Drive Hub is needed for this job.
-- Drive Hub's open Pinnacle reader fixes from the 15 Dec debug (B6 replace by sender, B7 repeated lines as counts, B8 add-only vs full repost, B9 sender known) are done first or together. Feeding complete posts into a reader that mishandles them would make the board wrong faster.
-- First catch-up ever: Pocket reads posts from the last 7 days of each thread, since dispatchers' lists change within days.
+- Drive Hub's open Pinnacle reader fixes from the 15 Dec debug (B6 replace by sender, B7 repeated lines as counts, B8 add-only vs full repost, B9 sender known) are done first (Cue, 18 Dec: "yes"). Feeding complete posts into a reader that mishandles them would make the board wrong faster.
+- First catch-up ever: Pocket reads posts from the last 7 days of each thread (Cue, 18 Dec: "ok").
 - Motive is signed in as cue49 on Cue's phone, the account that gets Pinnacle messages. Pocket never switches accounts.
 - Cue's Mac runs a macOS version that supports iPhone Mirroring (it already works for Motive today).
 - Automatic or scheduled catch-ups, Motive duty-log catch-up, Comdata history into Drive Hub, phone-only bio edits and notification forwarding to a home Mac are later specs.
