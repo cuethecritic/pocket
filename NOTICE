@@ -1,0 +1,11 @@
+Pocket
+Copyright 2026 Quincy James Freeman
+
+Pocket is based on mirroir-mcp by Jean-Francois Arcand / Async-IO
+(https://github.com/jfarcand/mirroir-mcp), copyright 2026 Async-IO,
+licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Imported from mirroir-mcp at commit 7bf9ed085c5be1957d8f08e13843f3c3b357f5ac
+(18 Dec 2026, version 0.56.0). Changes made in Pocket are listed in
+POCKET-CHANGES.md. Pocket is not affiliated with or endorsed by Async-IO,
+and "mirroir" is their name, not Pocket's.
