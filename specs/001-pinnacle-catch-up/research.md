@@ -38,3 +38,14 @@ Checked 18 Dec 2026 against Pocket at commit 739ecce (mirroir-mcp 0.56.0) and Dr
 
 ## R9. Room to scale
 - **Decision**: Cue-specific things are settings and private skills; the engine stays generic; upstream's OAuth network mode stays off but intact. Before any commercial use: trademark search on "Pocket", app terms, Apple's terms.
+
+## R10. Gemini deep research (18 Dec 2026), checked against the code
+
+Cue had Gemini review mirroir-mcp. Each claim checked against upstream 7bf9ed0 where the code can answer it. Gemini's issue numbers, star counts, competitor tools and Swift SDK dates were not checked: this session has no access to upstream's GitHub issues.
+
+- **Already handled upstream (Gemini is out of date):** Host header check on the network listener (421 on mismatch, PublicListenerRouter.swift); activity log keeps argument names, never values, so typed text is never stored; macOS input on versions not measured goes through HID by default (WindowInputPolicy.swift, citing #84 on macOS 27.3). Malformed permissions.json falls back to read-only, which is safe, only silent.
+- **Doesn't apply to Cue:** the macOS 27.3 breakage (Intel Macs stop at macOS 26); the missing Intel npm download (Pocket builds its own x86_64 file); the unpinned get-mirroir.sh installer (Pocket doesn't use it); EU and Windows limits.
+- **Taken into this plan:** passcode, password and one-time-code screens block typing; a foreground check after every tap so a Dock or App Switcher tap can't reach a blocked app; a stuck-loop stop; loud warning on a broken rules file; server-side approval (already planned as PocketApproval, so Gemini's top security point confirms the design).
+- **Later, not this feature:** advertise fewer tools to save tokens; screen changes returned with each action; Do Not Disturb during unattended runs so a banner can't steal a tap (worth it before unattended runs); masking codes and card numbers in screen text sent to the AI; an in-chat live viewer.
+- **Skipped:** moving to the official MCP Swift SDK (a big rewrite that would make upstream merges hard); Apple's on-device Foundation Models (needs Apple Silicon); the iOS 27 CoreDevice backend, multi-phone pools, Relay, mirroir-run parallel lanes and the skills catalog (none serve Pocket's job).
+- **To check at install:** iPhone Mirroring on an Intel Mac needs the T2 chip, and Pocket needs macOS 15 or later. Confirm Cue's laptop has both before the install step.

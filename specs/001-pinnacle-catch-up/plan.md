@@ -104,6 +104,10 @@ Pocket can see and touch everything on Cue's phone, so the plan assumes the AI d
 | Secrets leak through logs or reports | The activity log stores tool names, outcomes and verified/approved flags only, never screen text or typed values (upstream already); files are owner-only (0600). The catch-up report names threads and counts, not message bodies of other apps. |
 | A bad or malicious upstream update | Pocket is pinned to a reviewed upstream commit. Each upstream merge is read diff by diff before it's taken, on a branch, with tests. |
 | A tampered build | Builds run only on GitHub's runners from this repo, with no secrets; GitHub Actions pinned to exact versions; each release ships a SHA-256 checksum Cue's Mac checks before install; the binary is signed on his Mac so macOS permissions stick to that exact file. |
+| Typing into a passcode, password or one-time-code screen (Gemini review, 18 Dec) | Pocket refuses `type_text` while the screen shows a passcode pad, "Enter Passcode", "One-Time Code", masked dots or an Apple Pay sheet, whatever the AI says. Upstream only catches the Mac's own password sheets. |
+| A tap reaches a blocked app another way: Dock, folder, App Library, App Switcher (Gemini review) | After every tap Pocket reads which app is in front (PocketAppTracker); if it is blocked, Pocket goes Home at once and fails the step. Blocked apps are checked by app, not only by an icon's label. |
+| The AI gets stuck repeating the same input on an unchanged screen (Gemini review) | Pocket stops after 3 identical inputs on the same screen fingerprint and reports it. |
+| A typo in Pocket's rules file (Gemini review) | Upstream already falls back to read-only (safe), but silently. Pocket says so loudly at start and in every tool reply until it's fixed, so Cue doesn't think his rules are on when they aren't. |
 | Someone reaches Pocket over the network | Upstream's network mode stays off (stdio only, no open port). |
 | Pocket keeps running unattended | Runs only when asked (FR-007); stops when the phone is unlocked, the Mac locks or Mirroring quits; no background service. |
 
