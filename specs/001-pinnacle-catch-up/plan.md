@@ -34,6 +34,7 @@ Pocket has no constitution file yet. The gates are Cue's standing rules, checked
 | Work like engineers: tests that fail without the fix, build passes before a push | Each guard ships with tests; CI builds and tests on every push |
 | Main is pushed only on Cue's "ship" or "yes" | Work on this branch; merge to main only on his word |
 | No personal data in GitHub | Cue's settings and skills stay out of the public repo (FR-021) |
+| Docs change with behavior | docs/POCKET-BIBLE.md (rules, decision log, change log) and POCKET-CHANGES.md updated in the same commit as any change |
 
 All gates pass. No violations to justify.
 
