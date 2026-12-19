@@ -1,0 +1,3 @@
+[submodule ".asyncio"]
+	path = .asyncio
+	url = https://github.com/Async-IO/build-config

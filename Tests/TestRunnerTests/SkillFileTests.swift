@@ -1,0 +1,328 @@
+/*
+ * Copyright 2026 Async-IO.org
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not
+ * use this file except in compliance with the License. You may obtain a copy of
+ * the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ * License for the specific language governing permissions and limitations under
+ * the License.
+ */
+// ABOUTME: Integration tests that load all real skill files and validate parsing globally.
+// ABOUTME: Covers step type coverage, header extraction, env var patterns, and shared skill-file helpers.
+
+import XCTest
+import HelperLib
+@testable import mirroir_mcp
+
+final class SkillFileTests: XCTestCase {
+
+    private static var projectRoot: String {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()   // TestRunnerTests/
+            .deletingLastPathComponent()   // Tests/
+            .deletingLastPathComponent()   // project root
+            .path
+    }
+
+    private static var skillsDir: String {
+        projectRoot + "/.mirroir-mcp/skills"
+    }
+
+    // MARK: - Global validation
+
+    func testAllSkillFilesParse() throws {
+        let stems = skillStems()
+        XCTAssertFalse(stems.isEmpty, "No skill files found in \(Self.skillsDir)")
+
+        for stem in stems {
+            let skill = try parseSkill(stem)
+            XCTAssertFalse(skill.name.isEmpty, "\(stem): empty name")
+            // YAML files have parsed steps; .md files have empty steps (natural language)
+            if skill.filePath.hasSuffix(".yaml") {
+                XCTAssertFalse(skill.steps.isEmpty, "\(stem): no steps")
+            } else {
+                XCTAssertFalse(skill.description.isEmpty, "\(stem): empty description")
+            }
+        }
+    }
+
+    func testSkillCount() {
+        let stems = skillStems()
+        XCTAssertEqual(stems.count, 52, "Expected 52 skills, got \(stems.count): \(stems)")
+    }
+
+    func testNoUnexpectedUnknownSteps() throws {
+        let knownAIOnlyTypes: Set<String> = [
+            "remember", "condition", "repeat", "verify", "summarize",
+        ]
+        let expectedUnknownTypes: Set<String> = []
+
+        let blocks = try replayBlocks()
+        XCTAssertFalse(blocks.isEmpty, "no SKILL.md under skills/ has a ## Replay block")
+        for (file, steps) in blocks {
+            for step in steps {
+                if case .skipped(let stepType, let reason) = step {
+                    let allowed = knownAIOnlyTypes.contains(stepType)
+                        || expectedUnknownTypes.contains(stepType)
+                    XCTAssertTrue(allowed,
+                        "\(file): unexpected unknown step '\(stepType)' (\(reason))")
+                }
+            }
+        }
+    }
+
+    // MARK: - Step type coverage across all skills
+
+    func testAllExecutableStepTypesCovered() throws {
+        var seenTypes: Set<String> = []
+        for (_, steps) in try replayBlocks() {
+            for step in steps {
+                seenTypes.insert(stepKind(step))
+            }
+        }
+
+        // Step types that appear in at least one real skill
+        let expectedInSkills: Set<String> = [
+            "launch", "tap", "type", "press_key", "swipe",
+            "wait_for", "assert_visible", "assert_not_visible",
+            "screenshot", "home", "shake", "scroll_to",
+            "remember", "long_press",
+        ]
+        for expected in expectedInSkills {
+            XCTAssertTrue(seenTypes.contains(expected),
+                "Step type '\(expected)' not found in any skill")
+        }
+
+        // condition and repeat appear only in skills with no Replay block, which run
+        // through an AI client. These types are only tested synthetically
+        // (SkillParserTests), not replayed by any shipped skill:
+        // condition, repeat, open_url, reset_app, set_network, measure
+    }
+
+    // MARK: - Header extraction from real files
+
+    func testAllFilesHaveValidHeaders() throws {
+        let stems = skillStems()
+
+        for stem in stems {
+            let path = try resolveSkillPath(stem)
+            let info = SkillFrontMatter.extractSkillHeader(
+                from: path, source: "local")
+            XCTAssertFalse(info.name.isEmpty, "\(stem): empty header name")
+        }
+    }
+
+    func testAllSkillsHaveDescriptions() throws {
+        let stems = skillStems()
+
+        for stem in stems {
+            let path = try resolveSkillPath(stem)
+            let info = SkillFrontMatter.extractSkillHeader(
+                from: path, source: "local")
+            XCTAssertFalse(info.description.isEmpty,
+                "\(stem): description parsed as empty")
+            XCTAssertFalse(info.description.contains("\n"),
+                "\(stem): description should be a single line")
+        }
+    }
+
+    // MARK: - Env var pattern validation
+
+    func testEnvVarPatternsAreWellFormed() throws {
+        let envVarPattern = try NSRegularExpression(pattern: "\\$\\{([^}]+)\\}")
+        let stems = skillStems()
+
+        for stem in stems {
+            let path = try resolveSkillPath(stem)
+            let content = try String(contentsOfFile: path, encoding: .utf8)
+            let range = NSRange(content.startIndex..., in: content)
+            let matches = envVarPattern.matches(in: content, range: range)
+
+            for match in matches {
+                let varRange = Range(match.range(at: 1), in: content)!
+                let varExpr = String(content[varRange])
+
+                // Format: VAR_NAME or VAR_NAME:-default
+                let parts = varExpr.split(separator: ":", maxSplits: 1)
+                let varName = String(parts[0])
+                XCTAssertTrue(
+                    varName.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" },
+                    "\(stem): env var '\(varName)' contains invalid characters")
+                XCTAssertTrue(varName == varName.uppercased(),
+                    "\(stem): env var '\(varName)' should be UPPER_SNAKE_CASE")
+            }
+        }
+    }
+
+    func testEnvVarSubstitutionOnRealContent() throws {
+        let path = try resolveSkillPath("apps/slack/send-message")
+        let content = try String(contentsOfFile: path, encoding: .utf8)
+
+        // Set env vars and verify substitution
+        setenv("RECIPIENT", "Alice", 1)
+        setenv("MESSAGE", "Hi there!", 1)
+        defer {
+            unsetenv("RECIPIENT")
+            unsetenv("MESSAGE")
+        }
+
+        let substituted = EnvPlaceholders.substitute(in: content)
+        XCTAssertTrue(substituted.contains("Alice"),
+            "RECIPIENT not substituted")
+        XCTAssertTrue(substituted.contains("Hi there!"),
+            "MESSAGE not substituted")
+        XCTAssertFalse(substituted.contains("${RECIPIENT}"),
+            "RECIPIENT placeholder still present after substitution")
+    }
+
+    func testEnvVarDefaultsApplied() throws {
+        let path = try resolveSkillPath("apps/clock/set-alarm")
+        let content = try String(contentsOfFile: path, encoding: .utf8)
+
+        // Do NOT set ALARM_LABEL — should fall back to default
+        unsetenv("ALARM_LABEL")
+
+        let substituted = EnvPlaceholders.substitute(in: content)
+        XCTAssertTrue(substituted.contains("Wake Up"),
+            "Default 'Wake Up' not applied when ALARM_LABEL is unset")
+    }
+
+    // MARK: - Helpers
+
+    /// Resolve a stem to the first existing file, trying the new `skills/` prefix
+    /// first and falling back to the legacy layout.
+    private static func resolveStemPath(_ stem: String, extension ext: String) -> String? {
+        let candidates = [
+            Self.skillsDir + "/skills/" + stem + "." + ext,
+            Self.skillsDir + "/" + stem + "." + ext,
+        ]
+        for path in candidates {
+            if FileManager.default.fileExists(atPath: path) { return path }
+        }
+        return nil
+    }
+
+    /// Parse a skill by stem (no extension). Tries .yaml first for full parsing
+    /// with steps, then falls back to .md for header-only parsing.
+    func parseSkill(_ stem: String) throws -> SkillDefinition {
+        if let yamlPath = Self.resolveStemPath(stem, extension: "yaml") {
+            let content = try String(contentsOfFile: yamlPath, encoding: .utf8)
+            return SkillParser.parse(content: content, filePath: yamlPath)
+        }
+        guard let mdPath = Self.resolveStemPath(stem, extension: "md") else {
+            throw NSError(
+                domain: "SkillFileTests", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "Skill not found: \(stem)"])
+        }
+        let content = try String(contentsOfFile: mdPath, encoding: .utf8)
+        let fallbackName = (stem as NSString).lastPathComponent
+        let header = SkillMdParser.parseHeader(content: content, fallbackName: fallbackName)
+        return SkillDefinition(
+            name: header.name,
+            description: header.description,
+            filePath: mdPath,
+            steps: [],
+            targets: [],
+            kind: ""
+        )
+    }
+
+    /// Resolve a skill stem to its actual file path (.yaml preferred, then .md).
+    private func resolveSkillPath(_ stem: String) throws -> String {
+        if let yamlPath = Self.resolveStemPath(stem, extension: "yaml") { return yamlPath }
+        if let mdPath = Self.resolveStemPath(stem, extension: "md") { return mdPath }
+        throw NSError(
+            domain: "SkillFileTests", code: 1,
+            userInfo: [NSLocalizedDescriptionKey: "No .yaml or .md file found for '\(stem)'"])
+    }
+
+    /// Return unique skill stems from the skills directory, filtering out
+    /// dotfile directories (.claude/, .github/), and root-level files — the repo's
+    /// docs (README.md, CLA.md) and config (drift-defaults.yaml), never skills.
+    /// When both .yaml and .md exist for the same stem, only one entry is returned.
+    private func skillStems() -> [String] {
+        let allFiles = SkillLibrary.findSkillFiles(in: Self.skillsDir)
+        var seenStems = Set<String>()
+        var stems: [String] = []
+
+        for relPath in allFiles {
+            // Skip component definitions (loaded by ComponentLoader, not the skill runner)
+            if relPath.hasPrefix("components/") { continue }
+            // Skip patterns/ (element patterns, recipes, APP.md files — not skills)
+            if relPath.hasPrefix("patterns/") { continue }
+            // Skip archetypes/ (framework archetype metadata — archetype.md,
+            // SKILL.md, and web scenarios consumed by the runner's .mirroir/
+            // pipeline, not standalone iPhone skills).
+            if relPath.hasPrefix("archetypes/") { continue }
+            // Skip APP.md files (they're app patterns, not skills)
+            if (relPath as NSString).lastPathComponent.uppercased() == "APP.MD" { continue }
+            // Skip dotfile directories (.claude/, .github/)
+            let pathComponents = relPath.components(separatedBy: "/")
+            if pathComponents.contains(where: { $0.hasPrefix(".") }) { continue }
+            // Skip root-level files (README.md, CLA.md, drift-defaults.yaml, etc.)
+            if pathComponents.count == 1 { continue }
+
+            let stem = SkillLibrary.skillStem(relPath)
+            if seenStems.contains(stem) { continue }
+            seenStems.insert(stem)
+            stems.append(stem)
+        }
+
+        return stems.sorted()
+    }
+
+    /// The steps of each SKILL.md under `skills/` that carries a `## Replay` block,
+    /// keyed by its path relative to the skills directory. A malformed block fails.
+    private func replayBlocks() throws -> [(String, [SkillStep])] {
+        try SkillLibrary.findSkillFiles(in: Self.skillsDir)
+            .filter { $0.hasPrefix("skills/") }
+            .sorted()
+            .compactMap { file in
+                let content = try String(contentsOfFile: Self.skillsDir + "/" + file, encoding: .utf8)
+                switch SkillMdReplay.block(in: content) {
+                case .absent:
+                    return nil
+                case .malformed(let reason):
+                    XCTFail("\(file): malformed ## Replay block: \(reason)")
+                    return nil
+                case .yaml(let yaml):
+                    return (file, SkillParser.parseSteps(from: yaml))
+                }
+            }
+    }
+
+    /// A SkillStep's YAML kind, for comparison.
+    private func stepKind(_ step: SkillStep) -> String {
+        step.typeKey
+    }
+
+    func assertContains(
+        _ skill: SkillDefinition, _ kind: String,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let found = skill.steps.contains { stepKind($0) == kind }
+        XCTAssertTrue(found,
+            "'\(skill.name)' missing expected step type '\(kind)'",
+            file: file, line: line)
+    }
+
+    func assertStepKinds(
+        _ steps: [SkillStep], _ expected: [String],
+        file: String, testFile: StaticString = #filePath, testLine: UInt = #line
+    ) {
+        XCTAssertEqual(steps.count, expected.count,
+            "\(file): step count mismatch", file: testFile, line: testLine)
+
+        for (i, (step, kind)) in zip(steps, expected).enumerated() {
+            XCTAssertEqual(stepKind(step), kind,
+                "\(file) step \(i): expected '\(kind)' but got '\(stepKind(step))'",
+                file: testFile, line: testLine)
+        }
+    }
+}
