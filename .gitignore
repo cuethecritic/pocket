@@ -43,6 +43,5 @@ website/src/data/skills-index.json
 /target/
 
 # Personal settings never go in this public repo
-.mirroir-mcp/
-.pocket/
-permissions.json
+/.mirroir-mcp/permissions.json
+/.pocket/

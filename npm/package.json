@@ -1,0 +1,41 @@
+{
+  "name": "mirroir-mcp",
+  "version": "0.56.0",
+  "description": "MCP server that drives a real, stock iPhone (and macOS apps) through macOS iPhone Mirroring, with nothing installed on the phone. AI-authored skills with LLM-free replay, from any MCP client.",
+  "mcpName": "io.github.jfarcand/mirroir-mcp",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jfarcand/mirroir-mcp"
+  },
+  "homepage": "https://mirroir.dev/?utm_source=npm&utm_medium=package&utm_campaign=homepage",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "iphone",
+    "ios",
+    "ios-automation",
+    "iphone-mirroring",
+    "mirroir",
+    "macos",
+    "mobile-testing",
+    "e2e-testing",
+    "claude-code"
+  ],
+  "os": ["darwin"],
+  "bin": {
+    "mirroir-mcp": "bin/mirroir-mcp",
+    "mirroir": "bin/mirroir-mcp"
+  },
+  "scripts": {
+    "postinstall": "node install.js"
+  },
+  "files": [
+    "bin/",
+    "install.js",
+    "install-cmd.js",
+    "agents/",
+    "README.md"
+  ]
+}
