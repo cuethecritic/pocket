@@ -34,6 +34,10 @@ jobs:
           sw_vers
           swift --version
 
+      # Some tests read the public community skills repo from ../mirroir-skills, as upstream's CI did.
+      - name: Skills repo beside the checkout
+        run: git clone --depth 1 https://github.com/jfarcand/mirroir-skills.git ../mirroir-skills
+
       - name: Unit tests (XCTest and swift-testing)
         run: scripts/unit-tests.sh
 
