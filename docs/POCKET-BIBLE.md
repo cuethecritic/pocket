@@ -53,7 +53,7 @@ Each step: tests that fail without the fix, a fresh agent tries to break it, Cue
 
 ## Open decisions for Cue
 
-- B2's default never-tap list: add or remove words?
+- B2's default never-tap list: decided 20 Dec 2026, Cue: "the list is fine" (Delete, Remove, Erase, Pay, Send money, Transfer, Confirm purchase, Buy, Subscribe, Sign out).
 - B3: which apps are look-only on his phone (kept on his Mac, not here)?
 - Commit messages: upstream's rules forbid AI attribution lines; his other repos require a Co-Authored-By line. Which one Pocket follows.
 
@@ -61,6 +61,7 @@ Each step: tests that fail without the fix, a fresh agent tries to break it, Cue
 
 | Date | What changed | By |
 | --- | --- | --- |
+| 20 Dec 2026 | Never-tap default list approved as written (Cue: "the list is fine"). | Cue |
 | 20 Dec 2026 | Step 1 started on branch pocket-ci-tests (Cue: "do it all"): the workflow runs scripts/unit-tests.sh on every push, with the community skills repo cloned beside the checkout as the tests expect. First real baseline: all 375 swift-testing tests pass; XCTest has 3 classes failing on things Pocket doesn't have, not on its code: ReleaseWorkflowOrderTests (checks upstream's release workflow, which Pocket removed), ACMEPebbleIssuanceTests (needs the Pebble test certificate server) and SkillFileTests (expects an older layout of the skills repo). Upstream's rules forbid skipping tests, so whether to install Pebble, pin the skills repo or remove the upstream-only tests is Cue's call. | Claude |
 | 20 Dec 2026 | B1 and M2 wording corrected after a fresh agent checked the table against the code (B1 opens every tool but doesn't lift the app and driving guards). | Claude |
 | 20 Dec 2026 | Started this Bible with the security table from the 19 Dec review and the order of work. No code changed. | Claude |
