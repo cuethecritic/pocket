@@ -10,7 +10,9 @@ Cue (Quincy James Freeman) owns Pocket and decides what it does, what ships and 
 
 ### What Pocket is
 
-Pocket is Cue's copy of mirroir-mcp 0.56.0 (Apache 2.0, by Async-IO), imported unchanged on 18 Dec 2026. It is an MCP server on his Mac that drives his real iPhone through macOS iPhone Mirroring: it taps, swipes, types, reads the screen by OCR and replays skills. An AI app connected to it can do almost anything a person holding the phone can do, so its guards are the whole point of having it. POCKET-CHANGES.md lists every change from upstream.
+Pocket is Cue's copy of mirroir-mcp 0.56.0 (Apache 2.0, by Async-IO), imported unchanged on 18 Dec 2026. It is an MCP server on his Mac that drives his real iPhone through macOS iPhone Mirroring: it taps, swipes, types, reads the screen by OCR and replays skills. An AI app connected to it can do almost anything a person holding the phone can do, so its guards are the whole point of having it.
+
+**Its purpose is to keep Cue's Motive duty log, in full** (Cue, 22 Dec 2026: "pocket's whole purpose is to do my log literally in full period. so hell no it's not read only at all ever"). Motive is never look-only. Pocket changes duty status, edits and inserts past entries, adds remarks and fills the day form there. Two Motive steps wait for Cue's own tap or yes: certifying a day (his signature on a legal record) and sending a message to a dispatcher. The Pinnacle catch-up spec (branch 001-pinnacle-catch-up) still says Motive is read only (FR-008); that line is superseded and gets rewritten when that spec is picked up. POCKET-CHANGES.md lists every change from upstream.
 
 ### Rules for this repo
 
@@ -51,16 +53,18 @@ From the security review of 19 Dec 2026 (a fresh agent tried to break it; the fi
 
 Each step: tests that fail without the fix, a fresh agent tries to break it, Cue says ship.
 
-## Open decisions for Cue
+## Decisions (22 Dec 2026, Cue: "ok" to Claude's picks)
 
-- B2's default never-tap list: decided 20 Dec 2026, Cue: "the list is fine" (Delete, Remove, Erase, Pay, Send money, Transfer, Confirm purchase, Buy, Subscribe, Sign out).
-- B3: which apps are look-only on his phone (kept on his Mac, not here)?
-- Commit messages: upstream's rules forbid AI attribution lines; his other repos require a Co-Authored-By line. Which one Pocket follows.
+- Never-tap default list: Delete, Remove, Erase, Pay, Send money, Transfer, Confirm purchase, Buy, Subscribe, Sign out (Cue, 20 Dec: "the list is fine").
+- Look-only apps (B3): Comdata, Sidekick and his EFS app. Blocked: Wallet, Cash App, bank apps, Zelle, Mail, Messages. Motive is full access (above). The exact app names are confirmed on his phone on install day and kept on his Mac, not here.
+- Commit messages carry the Co-Authored-By line, like his other repos. Upstream's no-attribution rule is for upstream's repo; Pocket keeps an honest record of who wrote what.
+- The three failing upstream test groups, each fixed at its cause, none skipped: ReleaseWorkflowOrderTests is removed (it checks upstream's release workflow, which Pocket deleted on purpose, so it can never pass and guards nothing); the community skills repo the tests clone is pinned to the commit the tests were written against; the Pebble test certificate server is installed on the CI Mac so ACMEPebbleIssuanceTests runs (it covers the remote mode that stays off for Cue but stays in the code).
 
 ## Change log
 
 | Date | What changed | By |
 | --- | --- | --- |
+| 22 Dec 2026 | Decisions recorded: Pocket's purpose is Cue's Motive log in full, so Motive is full access (certify and dispatcher messages wait for his yes); look-only apps Comdata, Sidekick, EFS; Co-Authored-By on commits; the three upstream test groups fixed at their cause (remove the release-workflow test, pin the skills repo, install Pebble). | Cue, with Claude |
 | 20 Dec 2026 | Never-tap default list approved as written (Cue: "the list is fine"). | Cue |
 | 20 Dec 2026 | Step 1 started on branch pocket-ci-tests (Cue: "do it all"): the workflow runs scripts/unit-tests.sh on every push, with the community skills repo cloned beside the checkout as the tests expect. First real baseline: all 375 swift-testing tests pass; XCTest has 3 classes failing on things Pocket doesn't have, not on its code: ReleaseWorkflowOrderTests (checks upstream's release workflow, which Pocket removed), ACMEPebbleIssuanceTests (needs the Pebble test certificate server) and SkillFileTests (expects an older layout of the skills repo). Upstream's rules forbid skipping tests, so whether to install Pebble, pin the skills repo or remove the upstream-only tests is Cue's call. | Claude |
 | 20 Dec 2026 | B1 and M2 wording corrected after a fresh agent checked the table against the code (B1 opens every tool but doesn't lift the app and driving guards). | Claude |
