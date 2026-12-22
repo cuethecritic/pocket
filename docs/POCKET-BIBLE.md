@@ -60,10 +60,24 @@ Each step: tests that fail without the fix, a fresh agent tries to break it, Cue
 - Commit messages carry the Co-Authored-By line, like his other repos. Upstream's no-attribution rule is for upstream's repo; Pocket keeps an honest record of who wrote what.
 - The three failing upstream test groups, each fixed at its cause, none skipped: ReleaseWorkflowOrderTests is removed (it checks upstream's release workflow, which Pocket deleted on purpose, so it can never pass and guards nothing); the community skills repo the tests clone is pinned to the commit the tests were written against; the Pebble test certificate server is installed on the CI Mac so ACMEPebbleIssuanceTests runs (it covers the remote mode that stays off for Cue but stays in the code).
 
+## Moving to a new Mac
+
+Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for first, so it needs no extra work; Intel support is the extra step in Pocket's plan. The guards and the Motive rules are in Pocket's code, so they move with it. What has to be done again, in this order:
+
+1. Check the new Mac runs macOS 15 or later (iPhone Mirroring needs it).
+2. Pair the iPhone in the iPhone Mirroring app. Mirroring links the phone to one Mac at a time, so Pocket runs on whichever Mac it's paired with. Unpair the old Mac if it stays in use.
+3. Install Pocket from this repo's Apple Silicon build.
+4. Grant Screen Recording and Accessibility again. macOS ties these to each Mac and never carries them over. `mirroir doctor` names the app that needs each one. On macOS 27 the Accessibility pane is renamed (see docs/install.md).
+5. Copy the settings folder from the old Mac: `~/.mirroir-mcp` today, `~/.pocket` once m6 is done. It holds permissions.json and settings.json (look-only and blocked apps, never-tap words). Don't copy `debug.log` (it can hold screen text), `paused.json`, or `serve-token` and `tls/` (remote mode stays off; make new ones if it's ever turned on).
+6. Open Motive through Pocket and check the look-only and blocked app names still match the phone.
+7. Run `mirroir doctor` and one screen read. Both should pass before Pocket touches the log.
+8. Add a change log line here with the date and the new Mac.
+
 ## Change log
 
 | Date | What changed | By |
 | --- | --- | --- |
+| 22 Dec 2026 | Added "Moving to a new Mac" (Cue plans to buy one). | Cue, with Claude |
 | 22 Dec 2026 | Step 1 done on branch pocket-ci-tests (f61756c, run 51187493200): every test runs and passes in CI, none skipped. XCTest executed 4,748 of 4,748 tests in 424 classes; swift-testing 375 of 375. SkillFileTests finds all 52 skills (pinned skills repo linked at .mirroir-mcp/skills); ACMEPebbleIssuanceTests runs against a real Pebble v2.10.3. The first try sat unrun for 15 minutes because GitHub had no free Mac runner; a rerun went through. Waiting on Cue's "ship" to merge into main; blockers B1 to B4 come next, on their own branch from here. | Claude |
 | 22 Dec 2026 | Decisions recorded: Pocket's purpose is Cue's Motive log in full, so Motive is full access (certify and dispatcher messages wait for his yes); look-only apps Comdata, Sidekick, EFS; Co-Authored-By on commits; the three upstream test groups fixed at their cause (remove the release-workflow test, pin the skills repo, install Pebble). | Cue, with Claude |
 | 20 Dec 2026 | Never-tap default list approved as written (Cue: "the list is fine"). | Cue |
