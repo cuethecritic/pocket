@@ -66,8 +66,16 @@ public struct PermissionConfig: Codable, Sendable {
     public var deny: [String]?
     /// App names that launch_app should refuse to open (case-insensitive).
     public var blockedApps: [String]?
-    /// Element text patterns the explorer should never tap (case-insensitive containment).
+    /// Element text patterns never to tap: the explorer skips them, and every
+    /// direct tap on one is refused (`PermissionPolicy.neverTapWords`). They add
+    /// to Pocket's default words and can never remove one.
     public var skipElements: [String]?
+    /// Apps that may only be looked at: while one is in front, every tool that
+    /// sends input is refused and only the read-only tools run.
+    public var lookOnlyApps: [String]?
+    /// Per app, words of controls only the owner taps: a tap on one is refused
+    /// while that app is in front. They add to `PermissionPolicy.defaultAskFirst`.
+    public var askFirst: [String: [String]]?
     /// Extra text patterns that make a skill step require confirmation before a
     /// run may execute it. Layered on top of
     /// `DestructiveStepDetector.builtInConfirmPatterns`, never replacing them —
@@ -88,7 +96,8 @@ public struct PermissionConfig: Codable, Sendable {
         blockedApps: [String]? = nil, skipElements: [String]? = nil,
         confirmElements: [String]? = nil,
         perApp: [String: AppToolRules]? = nil,
-        driving: DrivingRules? = nil
+        driving: DrivingRules? = nil,
+        lookOnlyApps: [String]? = nil, askFirst: [String: [String]]? = nil
     ) {
         self.allow = allow
         self.deny = deny
@@ -97,6 +106,8 @@ public struct PermissionConfig: Codable, Sendable {
         self.confirmElements = confirmElements
         self.perApp = perApp
         self.driving = driving
+        self.lookOnlyApps = lookOnlyApps
+        self.askFirst = askFirst
     }
 }
 
@@ -190,6 +201,45 @@ public struct PermissionPolicy: Sendable {
 
     /// Whether `checkAppLaunch` can refuse any app right now, so a tap guard
     /// knows whether reading the screen for app icons is worth it.
+    /// Words of controls Pocket never taps, whatever permissions.json says:
+    /// a direct tap, long press, double tap or run_steps tap on one is refused.
+    /// Approved by the owner on 20 Dec 2026. Matched as whole words, any case.
+    public static let defaultNeverTapWords: [String] = [
+        "delete", "remove", "erase", "pay", "send money", "transfer",
+        "confirm purchase", "buy", "subscribe", "sign out",
+    ]
+
+    /// The never-tap words in force: the defaults, then `skipElements`.
+    public var neverTapWords: [String] {
+        Self.defaultNeverTapWords + (config?.skipElements ?? [])
+    }
+
+    /// Per app, words of controls only the owner taps. Motive's certify and
+    /// dispatcher-message buttons put his signature on a legal record or reach
+    /// another person (owner's decision, 22 Dec 2026). Matched as whole words.
+    public static let defaultAskFirst: [String: [String]] = [
+        "Motive": ["certify", "agree", "send"],
+    ]
+
+    /// The ask-first words for `app` (case-insensitive): the defaults, then
+    /// permissions.json's `askFirst`.
+    public func askFirstWords(for app: String) -> [String] {
+        let key = app.trimmingCharacters(in: .whitespaces).lowercased()
+        let pick: ([String: [String]]) -> [String] = { table in
+            table.filter { $0.key.lowercased() == key }.flatMap(\.value)
+        }
+        return pick(Self.defaultAskFirst) + pick(config?.askFirst ?? [:])
+    }
+
+    /// Whether `app` may only be looked at (case-insensitive).
+    public func isLookOnly(_ app: String) -> Bool {
+        let key = app.trimmingCharacters(in: .whitespaces).lowercased()
+        return (config?.lookOnlyApps ?? []).contains { $0.trimmingCharacters(in: .whitespaces).lowercased() == key }
+    }
+
+    /// Whether any app is look-only, so the front app must be known before input.
+    public var hasLookOnlyApps: Bool { !(config?.lookOnlyApps ?? []).isEmpty }
+
     public var restrictsApps: Bool {
         !(config?.blockedApps ?? []).isEmpty || driving != nil
     }

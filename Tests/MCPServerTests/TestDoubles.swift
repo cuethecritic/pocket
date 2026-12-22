@@ -430,13 +430,22 @@ final class StubDescriber: ScreenDescribing, @unchecked Sendable {
 
 // MARK: - TargetRegistry helpers for tests
 
+/// A describer whose every read shows a screen with no text on it: Pocket
+/// reads the screen before each tap and key, and refuses on a failed read, so a
+/// test that is not about the screen gets a screen that reads.
+func readableBlankDescriber() -> StubDescriber {
+    let describer = StubDescriber()
+    describer.describeResult = ScreenDescriber.DescribeResult(elements: [], screenshotBase64: "")
+    return describer
+}
+
 /// Creates a TargetRegistry with a single "iphone" target from the given stubs.
 func makeTestRegistry(
     bridge: StubBridge,
     input: StubInput,
     capture: any ScreenCapturing = StubCapture(),
     recorder: StubRecorder = StubRecorder(),
-    describer: StubDescriber = StubDescriber(),
+    describer: StubDescriber = readableBlankDescriber(),
     ocrDescriber: StubDescriber? = nil,
     ocrOverride: (any ScreenDescribing)? = nil
 ) -> TargetRegistry {

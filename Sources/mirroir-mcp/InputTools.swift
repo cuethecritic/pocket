@@ -232,7 +232,7 @@ extension MirroirMCP {
                     return .error("Missing required parameter: text (string)")
                 }
 
-                if let refusal = BlockedAppTapGuard.returnRefusal(
+                if let refusal = BlockedAppTapGuard.keyInputRefusal(
                     pressesReturn: BlockedAppTapGuard.typesReturn(text), bridge: ctx.bridge,
                     describer: ctx.ocrDescriber, policy: policy) {
                     return .error(refusal)

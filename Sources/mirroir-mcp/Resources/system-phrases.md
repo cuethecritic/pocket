@@ -66,6 +66,29 @@ Waze, iOS 27, 2026-11-16: "Re-center" and "14 min • 8.4 km".
 - min • .*km
 - min • .*mi
 
+## Secret Entry
+
+Text of a screen that asks for a passcode, a password or a sign-in code: the
+phone's passcode, an Apple Account or App Store password, a bank's PIN. Pocket
+never types, presses a key or taps a keypad on one: the owner enters secrets
+himself. A fragment is enough, and a screen that only mentions a password
+(a Settings row) is refused too, which costs nothing.
+
+- passcode
+- password
+- touch id
+- face id
+- apple account
+- apple id
+- verification code
+- one-time code
+- enter pin
+- enter your pin
+- pin code
+- code d'accès
+- mot de passe
+- contraseña
+
 ## Spotlight Overlay
 
 Other text that shows only while Spotlight covers the screen. The top-hit

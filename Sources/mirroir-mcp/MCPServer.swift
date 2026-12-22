@@ -450,8 +450,10 @@ final class MCPServer: Sendable {
             return JSONRPCResponse(id: request.id, result: completeResult(fields, modern: modern), error: nil)
         }
         let reader = screenReader.withLock { $0 }
-        if let refusal = DrivingGuard.refusal(tool: checkedTool, policy: policy, read: { reader?(arguments) }) {
-            DebugLog.log("permission", "driving refused \(toolName)")
+        // Driving mode reads the screen first; look-only apps go by the app Pocket opened last.
+        if let refusal = DrivingGuard.refusal(tool: checkedTool, policy: policy, read: { reader?(arguments) })
+            ?? LookOnlyGuard.serverRefusal(tool: checkedTool, arguments: arguments, policy: policy) {
+            DebugLog.log("permission", "input guard refused \(toolName)")
             let result = completeResult([
                 "content": .array([MCPContent.text(refusal).toJSON()]),
                 "isError": .bool(true),
@@ -464,6 +466,7 @@ final class MCPServer: Sendable {
             call: call)
         // Synthetic input does not reset the idle timer: keep the screen saver off the mirror.
         let toolResult = DisplayAwake.shared.during("mirroir-mcp \(toolName)") { tool.handler(arguments, context) }
+        LookOnlyGuard.observe(tool: checkedTool, arguments: arguments, succeeded: !toolResult.isError, tracker: .shared)
 
         if let required = toolResult.missingClientCapabilities {
             return missingCapabilityResponse(request, toolResult: toolResult, required: required, modern: modern)

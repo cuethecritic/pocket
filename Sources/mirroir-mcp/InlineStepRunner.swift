@@ -158,7 +158,8 @@ enum InlineStepRunner {
 
     /// Run one step on `executor` behind the checks every step of a run
     /// passes: a paused session freed first, so the checks judge the live screen
-    /// the step acts on, then driving mode, then the blocked-app check. The
+    /// the step acts on, then driving mode, then look-only apps, then the
+    /// never-tap, secret-prompt and blocked-app checks. The
     /// actions a condition, repeat or measure runs pass the same checks.
     static func runStep(
         _ step: SkillStep, index: Int, executor: StepExecutor, policy: PermissionPolicy
@@ -166,12 +167,25 @@ enum InlineStepRunner {
         executor.actionGuard = { action in
             executor.pauseStop(before: action)
                 ?? drivingStop(action, executor: executor, policy: policy)
+                ?? lookOnlyStop(action, policy: policy)
                 ?? blockedTap(action, executor: executor, policy: policy)
         }
-        return executor.pauseStop(before: step)
+        let result = executor.pauseStop(before: step)
             ?? drivingStop(step, executor: executor, policy: policy)
+            ?? lookOnlyStop(step, policy: policy)
             ?? blockedTap(step, executor: executor, policy: policy)
             ?? executor.execute(step: step, stepIndex: index, skillName: runName)
+        LookOnlyGuard.observe(step: step, succeeded: result.status == .passed, tracker: .shared)
+        return result
+    }
+
+    /// A failed result for a step that sends input while a look-only app is
+    /// in front, or while the app in front is not known (`LookOnlyGuard`).
+    private static func lookOnlyStop(_ step: SkillStep, policy: PermissionPolicy) -> StepResult? {
+        guard let refusal = LookOnlyGuard.refusal(
+            tool: toolName(of: step), arguments: [:], policy: policy, front: FrontAppTracker.shared.current)
+        else { return nil }
+        return StepResult(step: step, status: .failed, message: refusal, durationSeconds: 0)
     }
 
     /// What the reply says when the screen read the same before and after a
@@ -219,11 +233,11 @@ enum InlineStepRunner {
             refusal = BlockedAppTapGuard.refusal(
                 target: .label(text), bridge: executor.bridge, describer: executor.describer, policy: policy)
         case .pressKey(let key, _):
-            refusal = BlockedAppTapGuard.returnRefusal(
+            refusal = BlockedAppTapGuard.keyInputRefusal(
                 pressesReturn: BlockedAppTapGuard.pressesReturn(key: key), bridge: executor.bridge,
                 describer: executor.describer, policy: policy)
         case .type(let text):
-            refusal = BlockedAppTapGuard.returnRefusal(
+            refusal = BlockedAppTapGuard.keyInputRefusal(
                 pressesReturn: BlockedAppTapGuard.typesReturn(text), bridge: executor.bridge,
                 describer: executor.describer, policy: policy)
         default: return nil
