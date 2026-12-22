@@ -1,0 +1,86 @@
+# Pocket Bible
+
+The working manual for Pocket. Written so any person or AI agent, with no memory of earlier sessions, can pick the work up. Started 20 Dec 2026.
+
+## Start here
+
+### Who decides
+
+Cue (Quincy James Freeman) owns Pocket and decides what it does, what ships and anything touching money, accounts or deleting things. A change goes on a branch and reaches main only on his "ship" or "yes".
+
+### What Pocket is
+
+Pocket is Cue's copy of mirroir-mcp 0.56.0 (Apache 2.0, by Async-IO), imported unchanged on 18 Dec 2026. It is an MCP server on his Mac that drives his real iPhone through macOS iPhone Mirroring: it taps, swipes, types, reads the screen by OCR and replays skills. An AI app connected to it can do almost anything a person holding the phone can do, so its guards are the whole point of having it.
+
+**Its purpose is to keep Cue's Motive duty log, in full** (Cue, 22 Dec 2026: "pocket's whole purpose is to do my log literally in full period. so hell no it's not read only at all ever"). Motive is never look-only. Pocket changes duty status, edits and inserts past entries, adds remarks and fills the day form there. Two Motive steps wait for Cue's own tap or yes: certifying a day (his signature on a legal record) and sending a message to a dispatcher. The Pinnacle catch-up spec (branch 001-pinnacle-catch-up) still says Motive is read only (FR-008); that line is superseded and gets rewritten when that spec is picked up. POCKET-CHANGES.md lists every change from upstream.
+
+### Rules for this repo
+
+- The repo is public. Personal settings (permissions.json, blocked apps, account names, phone numbers) live only on Cue's Mac, never here.
+- Keep LICENSE, NOTICE and the original copyright notices. Mark changed files in POCKET-CHANGES.md.
+- `.claude/CLAUDE.md` is upstream's file for upstream's maintainers. Its build, test and code-style rules still fit; its private rules (`.savoir/`), sibling repos and maintainer names do not apply to Pocket.
+- Pocket builds only on macOS. A cloud sandbox can read and edit the code but cannot build or test it: the GitHub workflow pocket-build.yml (macOS runners) is the build check, and the unit tests must be added to it before any guard is trusted (step 1 below).
+- No guard is ever weakened to make a test pass, and no switch turns all guards off at once.
+
+## Security table
+
+From the security review of 19 Dec 2026 (a fresh agent tried to break it; the findings below were checked against the code on 20 Dec). Nothing here is fixed yet. Until the blockers are fixed, Pocket is not connected to an AI app on a phone that holds money, banking or password apps.
+
+| # | Severity | What's wrong now | Where | Guard to build | How it's proven |
+|---|---|---|---|---|---|
+| B1 | Blocker | `--dangerously-skip-permissions` (also `--yolo`) turns every tool on in the stdio mode an AI app uses, with no allow list. One flag in an MCP config file opens every tool. It does not lift blockedApps, per-app deny, driving mode, owner pause or the icon-tap guard, and the HTTP `serve` mode already refuses it. | CLIDispatch.swift, mirroir_mcp.swift, PermissionPolicy.swift | Remove the flag. Starting with it fails with a message that names the allow list instead. | Unit test: the flag is refused and the tool list is unchanged. |
+| B2 | Blocker | Never-tap words (`skipElements`) apply only to the explorer, not to a direct `tap`, `long_press`, `double_tap` or `run_steps` tap. An AI app can tap "Delete Account", "Send" or "Pay" directly. | PermissionPolicy.swift, DestructiveStepDetector.swift, the input tools | Every tap first reads the text under the tap point and is refused when it matches a never-tap word. Pocket ships with a default list (Delete, Remove, Erase, Pay, Send money, Transfer, Confirm purchase, Buy, Subscribe, Sign out) that settings can add to but not empty. | Unit tests with FakeMirroring: each tap kind on a never-tap label is refused; a tap whose text can't be read is refused. |
+| B3 | Blocker | "Look-only apps" don't exist: per-app `deny` is checked only while exploring. Any tool works in a banking app once it is open. | PermissionPolicy.swift (`perApp`) | A `lookOnlyApps` list: while one is the front app (read from the screen, as `blockedApps` and driving mode do), only reading tools run (screenshot, describe_screen, read). When the front app can't be told, input is refused. | Unit tests: tap, type and swipe refused in a look-only app; screenshot allowed; unknown app refused. |
+| B4 | Blocker | Nothing stops typing on a passcode, Face ID fallback or Apple ID password screen, so an AI app could type a passcode it was given or guessed. | type_text, press_key, run_steps | Before typing, read the screen; refuse when it shows a passcode keypad or a password prompt for the phone, Apple ID, App Store or a bank (SystemPhrases has the lock-screen phrases to start from). | Unit tests with captured screen text for each prompt. |
+| M1 | Major | `open_notification` skips `blockedApps`: a notification from a blocked app opens that app. | NotificationTools.swift | Check the notification's app against `blockedApps` (and look-only apps) before opening. | Unit test. |
+| M2 | Major | A `.mirroir-mcp/permissions.json` in the folder the server starts from overrides the one in Cue's home folder, so a downloaded project could hand an AI app every tool. | PermissionPolicy.swift (cwd lookup), EnvConfig.swift (settings.json) | Read settings only from the home folder (`~/.pocket`, then `~/.mirroir-mcp`). A project folder can only take tools away, never add them. | Unit test: a cwd file allowing `*` changes nothing; a cwd deny is applied. |
+| M3 | Major | Install links and scripts point at upstream's releases, so following the README installs upstream, not Pocket. | README.md, get-mirroir.sh, npm/, mcpb/, website/ | Point install steps at Pocket's own build (the pocket-build.yml download) or remove them. | Read-through of every install path. |
+| M4 | Major | Screen text and notification text come back to the AI app unmarked, so text on a web page or in a message can instruct it. | describe_screen, notifications, read tools | Mark all text read from the phone as outside data in each tool result, as Drive Hub does (spec 009). | Unit test: results carry the note. |
+| m1 | Minor | A Return in Spotlight is allowed when the top result can't be read (fails open). | Spotlight Return check | Refuse when the top result can't be read. | Unit test. |
+| m2 | Minor | Shortcuts and the App Library can open a blocked app (icons there have no name to check). | blockedApps checks | Refuse taps in the App Library and on Shortcuts' run buttons while `blockedApps` is set, as driving mode does for the Dock. | Unit test. |
+| m3 | Minor | `~/.mirroir-mcp/debug.log` is created readable by every account on the Mac (mode 0644) and can hold screen text. | DebugLog.swift | Create it 0600. | Unit test on the file mode. |
+| m4 | Minor | Upstream's AGENTS.md, hooks and agent files are still in the repo and point at private upstream repos. | AGENTS.md, .claude/, agents/ | Remove what doesn't apply to Pocket, keep credit in NOTICE. | Read-through. |
+| m5 | Minor | CI actions are pinned by tag, not by commit. | .github/workflows/pocket-build.yml | Pin each action to a commit. | Read-through. |
+| m6 | Minor | The `~/.pocket` settings folder named in POCKET-CHANGES.md isn't wired up; the code reads only `~/.mirroir-mcp`. | PermissionPolicy.swift, EnvConfig.swift | Read `~/.pocket` first, then `~/.mirroir-mcp`. Folds into M2. | Unit test. |
+
+## Order of work (needs Cue's yes before code)
+
+1. Add `scripts/unit-tests.sh` to pocket-build.yml so every push runs the tests on macOS. Nothing else can be proven without it.
+2. Blockers B1 to B4, each with its tests, one branch.
+3. Majors M1 to M4.
+4. Minors.
+5. Then the rename to Pocket and the Intel build that POCKET-CHANGES.md lists as next.
+
+Each step: tests that fail without the fix, a fresh agent tries to break it, Cue says ship.
+
+## Decisions (22 Dec 2026, Cue: "ok" to Claude's picks)
+
+- Never-tap default list: Delete, Remove, Erase, Pay, Send money, Transfer, Confirm purchase, Buy, Subscribe, Sign out (Cue, 20 Dec: "the list is fine").
+- Look-only apps (B3): Comdata, Sidekick and his EFS app. Blocked: Wallet, Cash App, bank apps, Zelle, Mail, Messages. Motive is full access (above). The exact app names are confirmed on his phone on install day and kept on his Mac, not here.
+- Commit messages carry the Co-Authored-By line, like his other repos. Upstream's no-attribution rule is for upstream's repo; Pocket keeps an honest record of who wrote what.
+- The three failing upstream test groups, each fixed at its cause, none skipped: ReleaseWorkflowOrderTests is removed (it checks upstream's release workflow, which Pocket deleted on purpose, so it can never pass and guards nothing); the community skills repo the tests clone is pinned to the commit the tests were written against; the Pebble test certificate server is installed on the CI Mac so ACMEPebbleIssuanceTests runs (it covers the remote mode that stays off for Cue but stays in the code).
+
+## Moving to a new Mac
+
+Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for first, so it needs no extra work; Intel support is the extra step in Pocket's plan. The guards and the Motive rules are in Pocket's code, so they move with it. What has to be done again, in this order:
+
+1. Check the new Mac runs macOS 15 or later (iPhone Mirroring needs it).
+2. Pair the iPhone in the iPhone Mirroring app. Mirroring links the phone to one Mac at a time, so Pocket runs on whichever Mac it's paired with. Unpair the old Mac if it stays in use.
+3. Install Pocket from this repo's Apple Silicon build.
+4. Grant Screen Recording and Accessibility again. macOS ties these to each Mac and never carries them over. `mirroir doctor` names the app that needs each one. On macOS 27 the Accessibility pane is renamed (see docs/install.md).
+5. Copy the settings folder from the old Mac: `~/.mirroir-mcp` today, `~/.pocket` once m6 is done. It holds permissions.json and settings.json (look-only and blocked apps, never-tap words). Don't copy `debug.log` (it can hold screen text), `paused.json`, or `serve-token` and `tls/` (remote mode stays off; make new ones if it's ever turned on).
+6. Open Motive through Pocket and check the look-only and blocked app names still match the phone.
+7. Run `mirroir doctor` and one screen read. Both should pass before Pocket touches the log.
+8. Add a change log line here with the date and the new Mac.
+
+## Change log
+
+| Date | What changed | By |
+| --- | --- | --- |
+| 22 Dec 2026 | Added "Moving to a new Mac" (Cue plans to buy one). | Cue, with Claude |
+| 22 Dec 2026 | Step 1 done on branch pocket-ci-tests (f61756c, run 51187493200): every test runs and passes in CI, none skipped. XCTest executed 4,748 of 4,748 tests in 424 classes; swift-testing 375 of 375. SkillFileTests finds all 52 skills (pinned skills repo linked at .mirroir-mcp/skills); ACMEPebbleIssuanceTests runs against a real Pebble v2.10.3. The first try sat unrun for 15 minutes because GitHub had no free Mac runner; a rerun went through. Waiting on Cue's "ship" to merge into main; blockers B1 to B4 come next, on their own branch from here. | Claude |
+| 22 Dec 2026 | Decisions recorded: Pocket's purpose is Cue's Motive log in full, so Motive is full access (certify and dispatcher messages wait for his yes); look-only apps Comdata, Sidekick, EFS; Co-Authored-By on commits; the three upstream test groups fixed at their cause (remove the release-workflow test, pin the skills repo, install Pebble). | Cue, with Claude |
+| 20 Dec 2026 | Never-tap default list approved as written (Cue: "the list is fine"). | Cue |
+| 20 Dec 2026 | Step 1 started on branch pocket-ci-tests (Cue: "do it all"): the workflow runs scripts/unit-tests.sh on every push, with the community skills repo cloned beside the checkout as the tests expect. First real baseline: all 375 swift-testing tests pass; XCTest has 3 classes failing on things Pocket doesn't have, not on its code: ReleaseWorkflowOrderTests (checks upstream's release workflow, which Pocket removed), ACMEPebbleIssuanceTests (needs the Pebble test certificate server) and SkillFileTests (expects an older layout of the skills repo). Upstream's rules forbid skipping tests, so whether to install Pebble, pin the skills repo or remove the upstream-only tests is Cue's call. | Claude |
+| 20 Dec 2026 | B1 and M2 wording corrected after a fresh agent checked the table against the code (B1 opens every tool but doesn't lift the app and driving guards). | Claude |
+| 20 Dec 2026 | Started this Bible with the security table from the 19 Dec review and the order of work. No code changed. | Claude |
