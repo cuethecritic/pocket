@@ -5,6 +5,8 @@ Every change made since is listed here, newest first.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Tests run in CI and all pass at their cause (Cue: "ok"): removed Tests/MCPServerTests/ReleaseWorkflowOrderTests.swift, which checks upstream's release.yml that Pocket deleted; the community skills repo the tests read is pinned to 5224353 (16 Dec 2026, the last commit before the import) and also linked at .mirroir-mcp/skills, where SkillFileTests looks; the Pebble test authority is installed with scripts/ci/install-pebble.sh so ACMEPebbleIssuanceTests runs. |
+| 20 Dec 2026 | pocket-build.yml runs scripts/unit-tests.sh on every push before the release build. |
 | 18 Dec 2026 | Removed mirroir-mcp's GitHub automation (all 13 workflows, Dependabot, funding link): they publish releases, need the maintainer's secrets, and Dependabot opened 7 update requests and 42 runs on the first push. Added one workflow, pocket-build.yml, that only builds the release binary on Intel (macos-15-intel) and Apple Silicon (macos-15) runners and keeps it as a download. Builds without the optional embacle library, so Apple's own OCR is used. |
 | 18 Dec 2026 | Imported mirroir-mcp unchanged, added NOTICE and this file. Next: rename to Pocket, build for Intel Macs. |
 

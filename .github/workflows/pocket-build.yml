@@ -34,9 +34,22 @@ jobs:
           sw_vers
           swift --version
 
-      # Some tests read the public community skills repo from ../mirroir-skills, as upstream's CI did.
-      - name: Skills repo beside the checkout
-        run: git clone --depth 1 https://github.com/jfarcand/mirroir-skills.git ../mirroir-skills
+      # The community skills repo, pinned to the last commit before Pocket's import (18 Dec 2026), so an
+      # upstream change to it can't turn the tests red. Some tests read it beside the checkout
+      # (../mirroir-skills); SkillFileTests reads it from .mirroir-mcp/skills inside the checkout (git-ignored).
+      - name: Skills repo, pinned
+        env:
+          SKILLS_COMMIT: 5224353cf9e0f5e200a79dff6c9ede1475f2a5a5
+        run: |
+          git clone --quiet https://github.com/jfarcand/mirroir-skills.git ../mirroir-skills
+          git -C ../mirroir-skills checkout --quiet "$SKILLS_COMMIT"
+          mkdir -p .mirroir-mcp
+          ln -s "$(cd ../mirroir-skills && pwd)" .mirroir-mcp/skills
+
+      # The end-to-end certificate test (ACMEPebbleIssuanceTests) needs the Pebble test authority. The
+      # script fetches the pinned release, checks its SHA-256 and maps the test hostname to ::1.
+      - name: Pebble test authority
+        run: bash scripts/ci/install-pebble.sh
 
       - name: Unit tests (XCTest and swift-testing)
         run: scripts/unit-tests.sh
