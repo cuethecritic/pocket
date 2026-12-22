@@ -140,7 +140,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
 
 # MCP tools/call screenshot — verifies full pipeline (binary → AX → screencapture → base64)
 printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n...' \
-  | .build/release/mirroir-mcp --dangerously-skip-permissions 2>/dev/null \
+  | CFFIXED_USER_HOME=<home with permissions.json allowing "*"> .build/release/mirroir-mcp 2>/dev/null \
   | python3 -c "..." # assert response contains image content block
 ```
 

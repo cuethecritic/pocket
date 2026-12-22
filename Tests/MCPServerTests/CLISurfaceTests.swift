@@ -134,13 +134,34 @@ final class CLISurfaceTests: XCTestCase {
     }
 
     func testServerRoutes() {
-        for arguments in [[], ["--debug"], ["--yolo"], ["--dangerously-skip-permissions", "--debug"]] {
+        for arguments in [[], ["--debug"]] {
             guard case .server(let rest) = CLIDispatch.route(arguments) else {
                 return XCTFail("\(arguments) must start the server")
             }
-            XCTAssertFalse(rest.contains(CLIDispatch.debugOption))
-            XCTAssertEqual(PermissionPolicy.parseSkipPermissions(from: rest),
-                           arguments.contains { CLIDispatch.serverOptions.contains($0) })
+            XCTAssertEqual(rest, [], "the stdio server takes no options once --debug is removed")
+        }
+    }
+
+    /// Pocket B1: no option opens every tool. Upstream's two spellings are
+    /// refused wherever they appear, with a reason that names the allow list,
+    /// so a line added to an AI app's config can never start an open server.
+    func testSkipPermissionsOptionsAreRefused() {
+        let lines = [["--yolo"], ["--dangerously-skip-permissions"], ["--debug", "--yolo"],
+                     ["--dangerously-skip-permissions", "--debug"]]
+        for arguments in lines {
+            guard case .refused(let message) = CLIDispatch.route(arguments) else {
+                return XCTFail("\(arguments) must be refused, never start the server")
+            }
+            XCTAssertTrue(message.contains(PermissionPolicy.configPath), message)
+            XCTAssertTrue(message.contains("allow list"), message)
+        }
+        XCTAssertTrue(CLIDispatch.serverOptions.isDisjoint(with: PermissionPolicy.skipPermissionsOptions))
+    }
+
+    /// The usage text no longer offers a way to open every tool.
+    func testUsageDoesNotOfferSkipPermissions() {
+        for option in PermissionPolicy.skipPermissionsOptions {
+            XCTAssertFalse(CLIDispatch.usage.contains(option), option)
         }
     }
 

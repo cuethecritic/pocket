@@ -48,8 +48,9 @@ enum CLIDispatch {
     /// Prints the version and exits.
     static let versionOption = "--version"
 
-    /// The options the server itself takes.
-    static let serverOptions: Set<String> = PermissionPolicy.skipPermissionsOptions
+    /// The options the server itself takes. `--debug` is removed before this
+    /// check, so the stdio server takes none.
+    static let serverOptions: Set<String> = []
 
     /// Every subcommand, in the order the usage text lists them.
     static let subcommands: [CLISubcommand] = [
@@ -177,6 +178,9 @@ enum CLIDispatch {
         guard first.hasPrefix("-") else {
             return .refused("unknown command '\(first)' (see mirroir-mcp --help)")
         }
+        if let open = args.first(where: { PermissionPolicy.skipPermissionsOptions.contains($0) }) {
+            return .refused(PermissionPolicy.skipPermissionsRefusal(open))
+        }
         if let stray = args.first(where: { !serverOptions.contains($0) }) {
             let kind = stray.hasPrefix("-") ? "unknown option" : "unexpected argument"
             return .refused("\(kind) '\(stray)' (see mirroir-mcp --help)")
@@ -225,7 +229,7 @@ enum CLIDispatch {
             .map { "  " + $0.name.padding(toLength: width, withPad: " ", startingAt: 0) + $0.summary }
             .joined(separator: "\n")
         return """
-            Usage: mirroir-mcp [--debug] [--dangerously-skip-permissions]
+            Usage: mirroir-mcp [--debug]
                    mirroir-mcp <command> [options]
 
             With no command, runs the MCP server on stdio.
@@ -234,8 +238,6 @@ enum CLIDispatch {
             \(commands)
 
             Options:
-              --dangerously-skip-permissions, --yolo
-                           Expose every tool, whatever permissions.json says
               --debug      Verbose logging, for the server and for any command
               --version    Print the version
               --help, -h   Show this help

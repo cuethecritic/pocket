@@ -4,6 +4,16 @@
 #
 # Usage: ./scripts/ci/ensure-mcp-compliance.sh
 
+
+# Pocket has no switch that opens every tool, so these checks start the server
+# under a throwaway home whose permissions.json allows every tool.
+open_home() {
+    local home
+    home="$(mktemp -d "${TMPDIR:-/tmp}/pocket-open-home.XXXXXX")"
+    mkdir -p "$home/.mirroir-mcp"
+    printf '{"allow":["*"]}\n' > "$home/.mirroir-mcp/permissions.json"
+    echo "$home"
+}
 set -e
 
 # Colors for output
@@ -118,7 +128,7 @@ echo ""
 echo -e "${BLUE}==== Test: tools/list ====${NC}"
 
 TOOLS_RESPONSE=$(printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n' \
-    | $BINARY --dangerously-skip-permissions 2>/dev/null | tail -1)
+    | CFFIXED_USER_HOME="$(open_home)" $BINARY 2>/dev/null | tail -1)
 
 if echo "$TOOLS_RESPONSE" | python3 -c "
 import sys, json

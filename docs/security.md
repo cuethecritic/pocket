@@ -31,7 +31,7 @@ By default the MCP server communicates exclusively via stdin/stdout with the MCP
   - the WebSocket that carries the screen and the input also needs an `Origin` of that same address (or an allowed one) and the serve token, sent in `Sec-WebSocket-Protocol`, compared in constant time and never echoed. The page keeps the token in the tab's `sessionStorage`, never in the URL.
 - **Viewer input is tool calls under `permissions.json`**, like an agent's: a viewer can do only what the file allows. Its clipboard follows the same file and the owner's pause: text pasted into the page needs `type_text`, and text the phone copies reaches the page only when `read_clipboard` is allowed.
 - **The VNC port needs its own password**, `~/.mirroir-mcp/viewer-password`. VNC authentication uses only its first 8 characters, so wrong guesses are braked: each failure in a row doubles the wait before the answer, five in a row lock the port for a minute (doubling, up to an hour), and at most two connections may be authenticating at once. Keep it behind SSH.
-- **The permission file still decides.** Over HTTP the tools are the ones `permissions.json` allows, read exactly as on stdio (`.mirroir-mcp/` in the directory `serve` was started from, then `~/.mirroir-mcp/`; the LaunchAgent starts in `/`, so it uses the one in your home). `serve` refuses `--dangerously-skip-permissions`: there is no way to open every tool to a token holder from the command line.
+- **The permission file still decides.** Over HTTP the tools are the ones `permissions.json` allows, read exactly as on stdio (`.mirroir-mcp/` in the directory `serve` was started from, then `~/.mirroir-mcp/`; the LaunchAgent starts in `/`, so it uses the one in your home). `serve`, like the stdio server, refuses `--dangerously-skip-permissions`: there is no way to open every tool to a token holder from the command line.
 - **One tool call runs at a time**, in the order the requests arrived, as on stdio. A call whose client disconnects while it waits its turn is dropped, not run late against a screen that has changed.
 - **Nothing is read from a caller without the token.** Path, method, origin and token are judged from the headers; the body of a refused request is never read.
 
@@ -112,7 +112,7 @@ Beyond the `allow` whitelist, the config supports:
 - **`skipElements`** — element text patterns the explorer must never tap (case-insensitive containment).
 - **`blockedApps`** — app names mirroir refuses to open, by any route it can check: `launch_app` (including the app Spotlight's top hit would open), `reset_app`, `measure`, `run_steps`, a tap on the app's labelled icon, and `open_url` deep links. See [permissions.md](permissions.md) for the full list and what is not covered.
 
-To bypass all permission gating, pass `--dangerously-skip-permissions` (alias `--yolo`) on the command line; this exposes every tool regardless of config.
+There is no switch that bypasses permission gating: `--dangerously-skip-permissions` and `--yolo` are refused in every mode.
 
 See [Permissions](permissions.md) for configuration details and examples.
 

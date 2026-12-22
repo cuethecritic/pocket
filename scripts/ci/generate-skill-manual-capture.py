@@ -15,9 +15,11 @@ Usage: generate-skill-manual-capture.py <mirroir-mcp-binary> <consumer-dir> <ser
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 
 APP_NAME = "Clock"
 TAP_LABEL = "Add Alarm"
@@ -32,8 +34,15 @@ class Server:
     """A mirroir-mcp stdio server answering one request at a time."""
 
     def __init__(self, binary, log):
+        # Pocket has no switch that opens every tool: run under a throwaway
+        # home whose permissions.json allows every tool.
+        home = tempfile.mkdtemp(prefix="pocket-open-home.")
+        os.makedirs(os.path.join(home, ".mirroir-mcp"))
+        with open(os.path.join(home, ".mirroir-mcp", "permissions.json"), "w") as f:
+            f.write('{"allow":["*"]}\n')
+        env = dict(os.environ, CFFIXED_USER_HOME=home)
         self.proc = subprocess.Popen(
-            [binary, "--dangerously-skip-permissions"],
+            [binary], env=env,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True)
         self.next_id = 1
 

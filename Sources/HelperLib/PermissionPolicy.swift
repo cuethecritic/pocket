@@ -100,9 +100,10 @@ public struct PermissionConfig: Codable, Sendable {
     }
 }
 
-/// Controls which MCP tools are visible and callable based on CLI flags and config.
+/// Controls which MCP tools are visible and callable based on the config.
 public struct PermissionPolicy: Sendable {
-    /// When true, all tools are allowed regardless of config.
+    /// When true, all tools are allowed regardless of config. Only tests set it:
+    /// no command line, setting or environment variable reaches it.
     public let skipPermissions: Bool
     /// Optional config loaded from disk.
     public let config: PermissionConfig?
@@ -181,7 +182,7 @@ public struct PermissionPolicy: Sendable {
     }
 
     /// The driving rules while driving mode is on, nil otherwise. Neither
-    /// `--dangerously-skip-permissions` nor any allow list turns it off.
+    /// `skipPermissions` nor any allow list turns it off.
     public var driving: DrivingRules? {
         guard let rules = drivingSource(), rules.on else { return nil }
         return rules
@@ -231,13 +232,13 @@ public struct PermissionPolicy: Sendable {
             }
             return .denied(reason:
                 "Tool '\(toolName)' is not in the allow list. " +
-                "Add it to the allow list in \(Self.configPath) or use --dangerously-skip-permissions. "
+                "Add it to the allow list in \(Self.configPath). "
                 + AgentInstruction.userDecides)
         }
 
         return .denied(reason:
             "Tool '\(toolName)' requires explicit permission. " +
-            "Use --dangerously-skip-permissions or configure \(Self.configPath). "
+            "List it in the allow list in \(Self.configPath). "
             + AgentInstruction.userDecides)
     }
 
@@ -245,7 +246,7 @@ public struct PermissionPolicy: Sendable {
     /// Precedence, after the global `checkTool` decision is computed:
     ///   1. Per-app `deny` always wins (denies even a globally-allowed tool).
     ///   2. Per-app `allow` can open a tool that was globally denied.
-    /// Readonly tools and `--dangerously-skip-permissions` behave exactly as in
+    /// Readonly tools and `skipPermissions` behave exactly as in
     /// `checkTool` — per-app rules only affect mutating tools.
     public func checkTool(_ toolName: String, forApp appName: String) -> PermissionDecision {
         let baseline = checkTool(toolName)
@@ -369,14 +370,15 @@ public struct PermissionPolicy: Sendable {
         [localConfigDir + "/prompts", globalConfigDir + "/prompts"]
     }
 
-    /// Parse CLI arguments for the skip-permissions flag.
-    /// Returns true if `--dangerously-skip-permissions` or `--yolo` is present.
-    public static func parseSkipPermissions(from args: [String]) -> Bool {
-        args.contains { skipPermissionsOptions.contains($0) }
-    }
-
-    /// The command-line options that expose every tool regardless of the config.
+    /// Upstream's options that exposed every tool regardless of the config.
+    /// Pocket refuses them in every mode: a tool is opened only by the allow list.
     public static let skipPermissionsOptions: Set<String> = ["--dangerously-skip-permissions", "--yolo"]
+
+    /// Why a command line with one of `skipPermissionsOptions` is refused.
+    public static func skipPermissionsRefusal(_ option: String) -> String {
+        "'\(option)' is not accepted: Pocket has no switch that opens every tool. "
+            + "List the tools to open in the allow list in \(configPath)"
+    }
 }
 
 private extension Dictionary where Key == String {

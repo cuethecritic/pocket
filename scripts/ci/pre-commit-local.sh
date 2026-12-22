@@ -7,6 +7,16 @@
 # What only this repo knows how to check lives here. It runs from the repository root
 # with the staged index in place; a non-zero exit refuses the commit.
 
+
+# Pocket has no switch that opens every tool, so these checks start the server
+# under a throwaway home whose permissions.json allows every tool.
+open_home() {
+    local home
+    home="$(mktemp -d "${TMPDIR:-/tmp}/pocket-open-home.XXXXXX")"
+    mkdir -p "$home/.mirroir-mcp"
+    printf '{"allow":["*"]}\n' > "$home/.mirroir-mcp/permissions.json"
+    echo "$home"
+}
 set -euo pipefail
 
 # The debug binary swift build leaves behind, which the MCP probe drives over stdio.
@@ -74,7 +84,7 @@ print('OK')
     # Quick tools/list validation.
     local tools_result
     tools_result=$(printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n' \
-        | "$BINARY" --dangerously-skip-permissions 2>/dev/null | tail -1)
+        | CFFIXED_USER_HOME="$(open_home)" "$BINARY" 2>/dev/null | tail -1)
 
     if ! echo "$tools_result" | python3 -c "
 import sys, json

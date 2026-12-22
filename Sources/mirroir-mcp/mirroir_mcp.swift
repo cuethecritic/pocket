@@ -45,7 +45,6 @@ struct MirroirMCP {
 
         // A subcommand, the usage text or a refusal ends the process here: only
         // a command line that asks for the server goes on to start it.
-        let serverArguments: [String]
         switch CLIDispatch.route(Array(CommandLine.arguments.dropFirst())) {
         case .subcommand(let command, let arguments):
             Darwin.exit(CLIDispatch.execute(command, arguments))
@@ -58,12 +57,10 @@ struct MirroirMCP {
         case .refused(let message):
             fputs("Error: \(message)\n", stderr)
             Darwin.exit(CLIDispatch.usageExitCode)
-        case .server(let arguments):
-            serverArguments = arguments
+        case .server:
+            break
         }
-        let (server, _) = startServer(
-            skipPermissions: PermissionPolicy.parseSkipPermissions(from: serverArguments),
-            transport: .stdio)
+        let (server, _) = startServer(transport: .stdio)
 
         // Start the MCP server loop
         server.run()
@@ -82,7 +79,7 @@ struct MirroirMCP {
     /// the requests: the permission policy, the log, the agent runtime, the
     /// targets, the tools, and the release of held input on every way out.
     /// Returns the server and the targets it drives.
-    static func startServer(skipPermissions: Bool, transport: MCPTransport, extensions: [String] = [],
+    static func startServer(transport: MCPTransport, extensions: [String] = [],
                             configOverrides: [String: String] = [:]) -> (server: MCPServer, registry: TargetRegistry) {
         DebugLog.start()
         DebugLog.persist("startup", "version: \(MirroirVersion.current)")
@@ -90,12 +87,10 @@ struct MirroirMCP {
             DebugLog.persist("startup", "Debug logging enabled (--debug or MIRROIR_DEBUG)")
         }
         let config = PermissionPolicy.loadConfig()
-        let policy = PermissionPolicy(skipPermissions: skipPermissions, config: config)
+        let policy = PermissionPolicy(skipPermissions: false, config: config)
 
         // Log startup info to stderr and the log file (always persisted)
-        if skipPermissions {
-            DebugLog.persist("startup", "Permission mode: all tools enabled (--dangerously-skip-permissions)")
-        } else if let cfg = config {
+        if let cfg = config {
             DebugLog.persist("startup", "Permission mode: config-based (\(PermissionPolicy.configPath))")
             DebugLog.persist("startup", "  allow: \(cfg.allow ?? [])")
             DebugLog.persist("startup", "  deny: \(cfg.deny ?? [])")

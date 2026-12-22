@@ -63,7 +63,10 @@ struct PermissionErrorMessageTests {
 
         if case .denied(let reason) = policy.checkTool("tap") {
             #expect(reason.contains("tap"))
-            #expect(reason.contains("--dangerously-skip-permissions") || reason.contains(PermissionPolicy.configPath))
+            #expect(reason.contains(PermissionPolicy.configPath))
+            for option in PermissionPolicy.skipPermissionsOptions {
+                #expect(!reason.contains(option), "a denial never points at a switch Pocket refuses")
+            }
         } else {
             Issue.record("tap should be denied")
         }
@@ -79,32 +82,6 @@ struct PermissionErrorMessageTests {
         } else {
             Issue.record("tap should be denied by deny list")
         }
-    }
-}
-
-// MARK: - CLI Parsing
-
-@Suite("PermissionPolicy - CLI Parsing")
-struct PermissionCLITests {
-
-    @Test("--dangerously-skip-permissions returns true")
-    func longFlagParsed() {
-        #expect(PermissionPolicy.parseSkipPermissions(from: ["binary", "--dangerously-skip-permissions"]) == true)
-    }
-
-    @Test("--yolo returns true")
-    func yoloFlagParsed() {
-        #expect(PermissionPolicy.parseSkipPermissions(from: ["binary", "--yolo"]) == true)
-    }
-
-    @Test("no flags returns false")
-    func noFlagsReturnsFalse() {
-        #expect(PermissionPolicy.parseSkipPermissions(from: ["binary"]) == false)
-    }
-
-    @Test("unrelated flags return false")
-    func unrelatedFlags() {
-        #expect(PermissionPolicy.parseSkipPermissions(from: ["binary", "--verbose", "--port", "8080"]) == false)
     }
 }
 
