@@ -113,6 +113,7 @@ Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for 
 
 | Date | What changed | By |
 | --- | --- | --- |
+| 23 Dec 2026 | Rename shipped to main (Cue: "yes"). | Cue, with Claude |
 | 23 Dec 2026 | Rename green in CI (run 51399009311): XCTest 4,807 of 4,807, swift-testing 371 of 371. Waiting on Cue's ship. | Claude |
 | 23 Dec 2026 | Rename on branch pocket-rename (Cue: "yes"): `pocket` program, server name and `~/.pocket` (m6 done). | Claude |
 | 23 Dec 2026 | Minor fixes shipped to main (Cue: "yes"). | Cue, with Claude |
