@@ -330,7 +330,7 @@ final class InlineStepRunnerTests: XCTestCase {
     }
 
     func testATapByTextThatMissesListsWhatIsVisible() {
-        let result = call(makeServer(policy: allowAll), "tap", ["text": .string("Checkout")])
+        let result = call(makeServer(policy: allowAll), "tap", ["text": .string("Purchase")])
         XCTAssertTrue(result.isError)
         XCTAssertTrue(input.tapCalls.isEmpty)
         XCTAssertTrue(result.text.contains("Visible: [Search, Today]"), result.text)

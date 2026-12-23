@@ -268,11 +268,13 @@ final class SwipeMovementToolTests: XCTestCase {
         XCTAssertEqual(input.swipeCalls.count, 2)
     }
 
-    func testNoScreenReadLeavesTheSwipeAsItWas() {
+    /// Pocket B2: a swipe touches where it starts, so its start is checked as a
+    /// tap is, and a screen that cannot be read sends nothing.
+    func testNoScreenReadSendsNoSwipe() {
         let input = StubInput()
         let reply = call(up, screen: nil, input: input)
-        XCTAssertEqual(reply.text, "Swiped from (50,150) to (50,50)")
-        XCTAssertEqual(input.swipeCalls.count, 1)
+        XCTAssertTrue(reply.text.contains("could not be read"), reply.text)
+        XCTAssertEqual(input.swipeCalls.count, 0)
     }
 
     func testWithExpectTheExpectationDecidesAndNothingIsResent() {

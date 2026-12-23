@@ -83,7 +83,9 @@ final class ACMEAccountKeysTests: XCTestCase {
     }
 
     func testAnAccountKeyFileOthersCanReadIsRefused() throws {
-        let keys = ACMEAccountKeys(directory: directory)
+        // The file's mode is refused before the enclave is asked, so the test runs on a Mac without one
+        // (GitHub's Intel runner) as well.
+        let keys = ACMEAccountKeys(directory: directory, enclaveAvailable: true)
         let url = try XCTUnwrap(url)
         let path = keys.path(for: url)
         try ACMEStore.write(Data("AAAA\n".utf8), to: path)
