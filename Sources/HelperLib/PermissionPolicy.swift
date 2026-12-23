@@ -66,8 +66,16 @@ public struct PermissionConfig: Codable, Sendable {
     public var deny: [String]?
     /// App names that launch_app should refuse to open (case-insensitive).
     public var blockedApps: [String]?
-    /// Element text patterns the explorer should never tap (case-insensitive containment).
+    /// Element text patterns never to tap: the explorer skips them, and every
+    /// direct tap on one is refused (`PermissionPolicy.neverTapWords`). They add
+    /// to Pocket's default words and can never remove one.
     public var skipElements: [String]?
+    /// Apps that may only be looked at: while one is in front, every tool that
+    /// sends input is refused and only the read-only tools run.
+    public var lookOnlyApps: [String]?
+    /// Per app, words of controls only the owner taps: a tap on one is refused
+    /// while that app is in front. They add to `PermissionPolicy.defaultAskFirst`.
+    public var askFirst: [String: [String]]?
     /// Extra text patterns that make a skill step require confirmation before a
     /// run may execute it. Layered on top of
     /// `DestructiveStepDetector.builtInConfirmPatterns`, never replacing them —
@@ -88,7 +96,8 @@ public struct PermissionConfig: Codable, Sendable {
         blockedApps: [String]? = nil, skipElements: [String]? = nil,
         confirmElements: [String]? = nil,
         perApp: [String: AppToolRules]? = nil,
-        driving: DrivingRules? = nil
+        driving: DrivingRules? = nil,
+        lookOnlyApps: [String]? = nil, askFirst: [String: [String]]? = nil
     ) {
         self.allow = allow
         self.deny = deny
@@ -97,12 +106,15 @@ public struct PermissionConfig: Codable, Sendable {
         self.confirmElements = confirmElements
         self.perApp = perApp
         self.driving = driving
+        self.lookOnlyApps = lookOnlyApps
+        self.askFirst = askFirst
     }
 }
 
-/// Controls which MCP tools are visible and callable based on CLI flags and config.
+/// Controls which MCP tools are visible and callable based on the config.
 public struct PermissionPolicy: Sendable {
-    /// When true, all tools are allowed regardless of config.
+    /// When true, all tools are allowed regardless of config. Only tests set it:
+    /// no command line, setting or environment variable reaches it.
     public let skipPermissions: Bool
     /// Optional config loaded from disk.
     public let config: PermissionConfig?
@@ -181,7 +193,7 @@ public struct PermissionPolicy: Sendable {
     }
 
     /// The driving rules while driving mode is on, nil otherwise. Neither
-    /// `--dangerously-skip-permissions` nor any allow list turns it off.
+    /// `skipPermissions` nor any allow list turns it off.
     public var driving: DrivingRules? {
         guard let rules = drivingSource(), rules.on else { return nil }
         return rules
@@ -189,6 +201,73 @@ public struct PermissionPolicy: Sendable {
 
     /// Whether `checkAppLaunch` can refuse any app right now, so a tap guard
     /// knows whether reading the screen for app icons is worth it.
+    /// Words of controls Pocket never taps, whatever permissions.json says:
+    /// a direct tap, long press, double tap or run_steps tap on one is refused.
+    /// Approved by the owner on 20 Dec 2026. Matched as whole words, any case.
+    public static let defaultNeverTapWords: [String] = [
+        "delete", "remove", "erase", "pay", "send money", "transfer",
+        "confirm purchase", "buy", "subscribe", "sign out",
+        // The same actions under the other words iOS apps print for them.
+        "log out", "signout", "logout", "checkout", "withdraw",
+    ]
+
+    /// The never-tap words in force: the defaults, then `skipElements`.
+    public var neverTapWords: [String] {
+        Self.defaultNeverTapWords + (config?.skipElements ?? [])
+    }
+
+    /// Per app, words of controls only the owner taps. Motive's certify and
+    /// dispatcher-message buttons put his signature on a legal record or reach
+    /// another person (owner's decision, 22 Dec 2026). Matched as whole words.
+    public static let defaultAskFirst: [String: [String]] = [
+        "Motive": ["certify", "agree", "send"],
+    ]
+
+    /// The ask-first words for `app` (case-insensitive): the defaults, then
+    /// permissions.json's `askFirst`.
+    public func askFirstWords(for app: String) -> [String] {
+        let pick: ([String: [String]]) -> [String] = { table in
+            table.filter { Self.appNamesClose($0.key, app) }.flatMap(\.value)
+        }
+        return pick(Self.defaultAskFirst) + pick(config?.askFirst ?? [:])
+    }
+
+    /// Whether `app` may only be looked at. A name close to a listed one
+    /// counts: launch_app opens Spotlight's top hit, so "Comdat" or "Comdata."
+    /// opens Comdata.
+    public func isLookOnly(_ app: String) -> Bool {
+        (config?.lookOnlyApps ?? []).contains { Self.appNamesClose($0, app) }
+    }
+
+    /// Whether two app names could open the same app from Spotlight: the same
+    /// `AppNameKey`, one holding the other (three letters or more), or at most
+    /// two letters apart. Erring toward "close" only adds a rule, never drops one.
+    public static func appNamesClose(_ first: String, _ second: String) -> Bool {
+        let a = AppNameKey.key(first), b = AppNameKey.key(second)
+        guard !a.isEmpty, !b.isEmpty else { return false }
+        if a == b { return true }
+        if min(a.count, b.count) >= 3, a.contains(b) || b.contains(a) { return true }
+        return min(a.count, b.count) >= 4 && editDistance(Array(a), Array(b)) <= 2
+    }
+
+    /// Levenshtein distance between two letter arrays.
+    static func editDistance(_ a: [Character], _ b: [Character]) -> Int {
+        var row = Array(0...b.count)
+        for (i, x) in a.enumerated() {
+            var previous = row[0]
+            row[0] = i + 1
+            for (j, y) in b.enumerated() {
+                let kept = row[j + 1]
+                row[j + 1] = x == y ? previous : 1 + min(previous, row[j], row[j + 1])
+                previous = kept
+            }
+        }
+        return row[b.count]
+    }
+
+    /// Whether any app is look-only, so the front app must be known before input.
+    public var hasLookOnlyApps: Bool { !(config?.lookOnlyApps ?? []).isEmpty }
+
     public var restrictsApps: Bool {
         !(config?.blockedApps ?? []).isEmpty || driving != nil
     }
@@ -231,13 +310,13 @@ public struct PermissionPolicy: Sendable {
             }
             return .denied(reason:
                 "Tool '\(toolName)' is not in the allow list. " +
-                "Add it to the allow list in \(Self.configPath) or use --dangerously-skip-permissions. "
+                "Add it to the allow list in \(Self.configPath). "
                 + AgentInstruction.userDecides)
         }
 
         return .denied(reason:
             "Tool '\(toolName)' requires explicit permission. " +
-            "Use --dangerously-skip-permissions or configure \(Self.configPath). "
+            "List it in the allow list in \(Self.configPath). "
             + AgentInstruction.userDecides)
     }
 
@@ -245,7 +324,7 @@ public struct PermissionPolicy: Sendable {
     /// Precedence, after the global `checkTool` decision is computed:
     ///   1. Per-app `deny` always wins (denies even a globally-allowed tool).
     ///   2. Per-app `allow` can open a tool that was globally denied.
-    /// Readonly tools and `--dangerously-skip-permissions` behave exactly as in
+    /// Readonly tools and `skipPermissions` behave exactly as in
     /// `checkTool` — per-app rules only affect mutating tools.
     public func checkTool(_ toolName: String, forApp appName: String) -> PermissionDecision {
         let baseline = checkTool(toolName)
@@ -369,14 +448,15 @@ public struct PermissionPolicy: Sendable {
         [localConfigDir + "/prompts", globalConfigDir + "/prompts"]
     }
 
-    /// Parse CLI arguments for the skip-permissions flag.
-    /// Returns true if `--dangerously-skip-permissions` or `--yolo` is present.
-    public static func parseSkipPermissions(from args: [String]) -> Bool {
-        args.contains { skipPermissionsOptions.contains($0) }
-    }
-
-    /// The command-line options that expose every tool regardless of the config.
+    /// Upstream's options that exposed every tool regardless of the config.
+    /// Pocket refuses them in every mode: a tool is opened only by the allow list.
     public static let skipPermissionsOptions: Set<String> = ["--dangerously-skip-permissions", "--yolo"]
+
+    /// Why a command line with one of `skipPermissionsOptions` is refused.
+    public static func skipPermissionsRefusal(_ option: String) -> String {
+        "'\(option)' is not accepted: Pocket has no switch that opens every tool. "
+            + "List the tools to open in the allow list in \(configPath)"
+    }
 }
 
 private extension Dictionary where Key == String {

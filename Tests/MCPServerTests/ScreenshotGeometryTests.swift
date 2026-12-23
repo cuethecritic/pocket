@@ -241,8 +241,8 @@ final class ScreenshotPointToolTests: XCTestCase {
         XCTAssertEqual(input.tapCalls.count, 1)
         XCTAssertEqual(input.tapCalls.first?.x, 205)
         XCTAssertEqual(input.tapCalls.first?.y, 449)
-        XCTAssertEqual(text(reply.content.first),
-                       "Tapped at (205, 449) (from image point (410, 898) in a 820x1796 image)")
+        XCTAssertTrue(text(reply.content.first).hasPrefix(
+            "Tapped at (205, 449) (from image point (410, 898) in a 820x1796 image)"), text(reply.content.first))
     }
 
     func testAnImageRegionOffsetsThePoint() {
@@ -286,7 +286,7 @@ final class ScreenshotPointToolTests: XCTestCase {
 
     func testWithoutImageSizeXAndYArePoints() {
         let reply = call("tap", ["x": .number(120), "y": .number(340)])
-        XCTAssertEqual(text(reply.content.first), "Tapped at (120, 340)")
+        XCTAssertTrue(text(reply.content.first).hasPrefix("Tapped at (120, 340)"), text(reply.content.first))
         XCTAssertEqual(input.tapCalls.first?.x, 120)
     }
 

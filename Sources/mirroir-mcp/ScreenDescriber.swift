@@ -85,6 +85,8 @@ final class ScreenDescriber: Sendable {
         /// reads only six languages.
         var unfitForSafetyCheck: String? {
             if let ocrFailure { return ocrFailure }
+            // A blank frame is often one caught between two screens: it proves nothing.
+            if screenBlank { return "the frame was blank" }
             return textReading?.fallback.map { "it was read only at the fast level: \($0)" }
         }
 

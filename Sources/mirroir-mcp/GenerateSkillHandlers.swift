@@ -365,8 +365,13 @@ extension MirroirMCP {
         let maxTime = args["max_time"]?.asInt() ?? ExplorationBudget.default.maxTimeSeconds
         let extraPatterns = policy.config?.skipElements ?? []
         let appSkipPatterns = appDesc?.skipElements ?? []
+        // Pocket's never-tap words go in as whole-word patterns, so the explorer
+        // keeps off what a direct tap is refused on ("pay" skips Pay, not Display).
+        let neverTap = PermissionPolicy.defaultNeverTapWords.map {
+            "/\\b" + NSRegularExpression.escapedPattern(for: $0) + "\\b/"
+        }
         let mergedSkip = SkipPatterns.merge(
-            builtIn: ExplorationBudget.builtInSkipPatterns,
+            builtIn: ExplorationBudget.builtInSkipPatterns + neverTap,
             global: extraPatterns,
             perApp: appSkipPatterns
         )

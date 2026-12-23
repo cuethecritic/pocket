@@ -140,21 +140,21 @@ final class BlockedAppTapGuardTests: XCTestCase {
     }
 
     func testReturnIsRefusedUnderTheNameTypedWhenTheTileShowsTheAppsLocalName() {
-        let refusal = BlockedAppTapGuard.returnRefusal(
+        let refusal = BlockedAppTapGuard.keyInputRefusal(
             pressesReturn: true, bridge: bridge(595), describer: describer(spotlightHoldingWalletInFrench),
             policy: blocking(["Wallet"]))
         XCTAssertTrue(refusal?.contains("'Wallet'") == true, refusal ?? "nil")
     }
 
     func testReturnIsRefusedUnderTheLocalNameWithNoHeading() {
-        let refusal = BlockedAppTapGuard.returnRefusal(
+        let refusal = BlockedAppTapGuard.keyInputRefusal(
             pressesReturn: true, bridge: bridge(595), describer: describer(spotlightHoldingWalletInFrench),
             policy: blocking(["Portefeuille"]))
         XCTAssertTrue(refusal?.contains("'Portefeuille'") == true, refusal ?? "nil")
     }
 
     func testAnAllowedAppUnderNoHeadingStillOpens() {
-        XCTAssertNil(BlockedAppTapGuard.returnRefusal(
+        XCTAssertNil(BlockedAppTapGuard.keyInputRefusal(
             pressesReturn: true, bridge: bridge(595), describer: describer(spotlightHoldingWalletInFrench),
             policy: blocking(["Banking"])))
     }
@@ -181,21 +181,21 @@ final class BlockedAppTapGuardTests: XCTestCase {
     }
 
     func testReturnOnABlockedTopHitIsRefused() {
-        let refusal = BlockedAppTapGuard.returnRefusal(
+        let refusal = BlockedAppTapGuard.keyInputRefusal(
             pressesReturn: true, bridge: bridge(height), describer: describer(spotlightHoldingWal), policy: blocking(["Wallet"]))
         XCTAssertTrue(refusal?.contains("'Wallet'") == true, refusal ?? "nil")
     }
 
     func testReturnOnAnAllowedTopHitIsNotRefused() {
-        XCTAssertNil(BlockedAppTapGuard.returnRefusal(
+        XCTAssertNil(BlockedAppTapGuard.keyInputRefusal(
             pressesReturn: true, bridge: bridge(height), describer: describer(spotlightHoldingWal), policy: blocking(["Banking"])))
     }
 
     func testOtherKeysAndReturnOutsideSpotlightAreNotChecked() {
         let policy = blocking(["Wallet"])
-        XCTAssertNil(BlockedAppTapGuard.returnRefusal(
+        XCTAssertNil(BlockedAppTapGuard.keyInputRefusal(
             pressesReturn: false, bridge: bridge(height), describer: describer(spotlightHoldingWal), policy: policy))
-        XCTAssertNil(BlockedAppTapGuard.returnRefusal(
+        XCTAssertNil(BlockedAppTapGuard.keyInputRefusal(
             pressesReturn: true, bridge: bridge(height), describer: describer(home), policy: policy))
     }
 
@@ -233,20 +233,27 @@ final class BlockedAppTapGuardTests: XCTestCase {
         XCTAssertTrue(refusal?.contains("read only at the fast level") == true, refusal ?? "")
     }
 
-    func testAnUnreadableScreenIsNotReadWithoutBlockedApps() {
+    /// Pocket B2 and B4: every tap and key reads the screen first, blockedApps
+    /// or not, because the never-tap words and the secret-prompt check need it.
+    /// A screen that cannot be read refuses the input.
+    func testAnUnreadableScreenRefusesATapWithoutBlockedApps() {
         let failing = StubDescriber()
-        XCTAssertNil(BlockedAppTapGuard.refusal(
+        let refusal = BlockedAppTapGuard.refusal(
             target: .point(CGPoint(x: 263, y: 345)), bridge: bridge(height), describer: failing,
-            policy: PermissionPolicy(skipPermissions: false, config: nil)))
-        XCTAssertEqual(failing.describeCallCount, 0)
+            policy: PermissionPolicy(skipPermissions: false, config: nil))
+        XCTAssertTrue(refusal?.contains("could not be read") == true, refusal ?? "nil")
+        XCTAssertEqual(failing.describeCallCount, 1)
     }
 
-    func testReturnReadsNoScreenWithoutBlockedApps() {
+    func testAKeyIsCheckedOnAReadableScreenWithoutBlockedApps() {
         let stub = describer(spotlightHoldingWal)
-        XCTAssertNil(BlockedAppTapGuard.returnRefusal(
+        XCTAssertNil(BlockedAppTapGuard.keyInputRefusal(
             pressesReturn: true, bridge: bridge(height), describer: stub,
             policy: PermissionPolicy(skipPermissions: false, config: nil)))
-        XCTAssertEqual(stub.describeCallCount, 0)
+        XCTAssertEqual(stub.describeCallCount, 1)
+        XCTAssertNotNil(BlockedAppTapGuard.keyInputRefusal(
+            pressesReturn: false, bridge: bridge(height), describer: StubDescriber(),
+            policy: PermissionPolicy(skipPermissions: false, config: nil)), "an unreadable screen refuses a key")
     }
 
     func testEveryWayOfPressingReturnIsRecognized() {

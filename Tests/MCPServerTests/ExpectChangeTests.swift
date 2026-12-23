@@ -104,8 +104,9 @@ final class ExpectChangeTests: XCTestCase {
     }
 
     func testATextTapChecksTheChangeAfterTheTapPasses() {
+        // The input check reads first, then the step finds "Search", then the reads after.
         describer.describeResults = [screen("Search", "Today"), screen("Search", "Today"),
-                                     screen("Games", "Apps")]
+                                     screen("Search", "Today"), screen("Games", "Apps")]
         let reply = call("tap", ["text": .string("Search"), "expect_change": .bool(true)])
         XCTAssertFalse(reply.isError, reply.text)
         XCTAssertEqual(input.tapCalls.count, 1)

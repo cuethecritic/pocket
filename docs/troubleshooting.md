@@ -24,13 +24,7 @@ Tail the log in a separate terminal:
 tail -f ~/.mirroir-mcp/debug.log
 ```
 
-Combine with permission bypass for full-access debugging:
-
-```bash
-npx -y mirroir-mcp --debug --yolo
-```
-
-`--yolo` is an alias for `--dangerously-skip-permissions`; either flag bypasses the permission policy.
+There is no permission bypass to combine it with: `--yolo` and `--dangerously-skip-permissions` are refused. Open the tools you are debugging in `permissions.json`.
 
 ## Modifier State Corruption (Alternating Caps)
 

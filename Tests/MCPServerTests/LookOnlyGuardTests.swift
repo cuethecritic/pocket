@@ -1,0 +1,137 @@
+/*
+ * Copyright 2026 Async-IO.org
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not
+ * use this file except in compliance with the License. You may obtain a copy of
+ * the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ * License for the specific language governing permissions and limitations under
+ * the License.
+ */
+// ABOUTME: Tests Pocket B3: in a look-only app only the read-only tools run, and an unknown front app takes no input.
+// ABOUTME: Also the front-app record: launch_app names the app, and anything that may leave it forgets it.
+
+import XCTest
+import HelperLib
+@testable import mirroir_mcp
+
+final class LookOnlyGuardTests: XCTestCase {
+
+    private let policy = PermissionPolicy(
+        skipPermissions: false,
+        config: PermissionConfig(allow: ["*"], lookOnlyApps: ["Comdata", "Sidekick"]))
+
+    private func refusal(_ tool: String, _ front: FrontApp, _ args: [String: JSONValue] = [:]) -> String? {
+        LookOnlyGuard.refusal(tool: tool, arguments: args, policy: policy, front: front)
+    }
+
+    func testInputIsRefusedInALookOnlyAppAndReadingIsAllowed() {
+        for tool in ["tap", "type_text", "swipe", "press_key", "long_press", "drag", "scroll_to", "touch"] {
+            XCTAssertTrue(refusal(tool, .app("Comdata"))?.contains("look-only") == true, tool)
+            XCTAssertTrue(refusal(tool, .app("sidekick"))?.contains("look-only") == true, "\(tool), any case")
+        }
+        for tool in ["screenshot", "describe_screen", "notifications"] {
+            XCTAssertNil(refusal(tool, .app("Comdata")), tool)
+        }
+    }
+
+    func testLeavingOrOpeningAnAppIsAllowedWhateverIsInFront() {
+        for front: FrontApp in [.app("Comdata"), .unknown] {
+            XCTAssertNil(refusal("press_home", front))
+            XCTAssertNil(refusal("launch_app", front))
+        }
+    }
+
+    /// Motive is Pocket's purpose: full access.
+    func testAFullAccessAppTakesInput() {
+        XCTAssertNil(refusal("tap", .app("Motive")))
+        XCTAssertNil(refusal("type_text", .app("Motive")))
+    }
+
+    func testAnUnknownFrontAppTakesNoInputWhileAnyAppIsLookOnly() {
+        let refused = refusal("tap", .unknown)
+        XCTAssertTrue(refused?.contains("launch_app") == true, refused ?? "nil")
+        let open = PermissionPolicy(skipPermissions: false, config: PermissionConfig(allow: ["*"]))
+        XCTAssertNil(LookOnlyGuard.refusal(tool: "tap", arguments: [:], policy: open, front: .unknown),
+                     "with no look-only app nothing waits on the front app")
+    }
+
+    func testGenerateSkillIsCheckedAgainstTheAppItExplores() {
+        XCTAssertNotNil(refusal("generate_skill", .unknown, ["app_name": .string("Comdata")]))
+        XCTAssertNil(refusal("generate_skill", .unknown, ["app_name": .string("Motive")]))
+    }
+
+    // MARK: - The front-app record
+
+    func testLaunchNamesTheAppAndLeavingForgetsIt() {
+        let tracker = FrontAppTracker()
+        XCTAssertEqual(tracker.current, .unknown, "a new server knows no app")
+        LookOnlyGuard.observe(tool: "launch_app", arguments: ["name": .string("Motive")], succeeded: true, tracker: tracker)
+        XCTAssertEqual(tracker.current, .app("Motive"))
+        LookOnlyGuard.observe(tool: "tap", arguments: [:], succeeded: true, tracker: tracker)
+        XCTAssertEqual(tracker.current, .app("Motive"), "a tap inside the app keeps it")
+        for leaving in ["press_home", "press_app_switcher", "spotlight", "open_url", "open_notification",
+                        "reset_app", "restart_mirroring", "switch_target"] {
+            tracker.opened("Motive")
+            LookOnlyGuard.observe(tool: leaving, arguments: [:], succeeded: true, tracker: tracker)
+            XCTAssertEqual(tracker.current, .unknown, leaving)
+        }
+    }
+
+    func testAFailedLaunchForgetsTheApp() {
+        let tracker = FrontAppTracker()
+        tracker.opened("Motive")
+        LookOnlyGuard.observe(tool: "launch_app", arguments: ["name": .string("Comdata")], succeeded: false, tracker: tracker)
+        XCTAssertEqual(tracker.current, .unknown)
+    }
+
+    func testMirroringsHomeShortcutForgetsTheApp() {
+        let tracker = FrontAppTracker()
+        tracker.opened("Motive")
+        LookOnlyGuard.observe(tool: "press_key",
+                              arguments: ["key": .string(MirroringShortcutKeys.home), "modifiers": .array([.string("command")])],
+                              succeeded: true, tracker: tracker)
+        XCTAssertEqual(tracker.current, .unknown)
+    }
+
+    func testSkillStepsNameAndForgetTheAppToo() {
+        let tracker = FrontAppTracker()
+        LookOnlyGuard.observe(step: .launch(appName: "Motive"), succeeded: true, tracker: tracker)
+        XCTAssertEqual(tracker.current, .app("Motive"))
+        LookOnlyGuard.observe(step: .home, succeeded: true, tracker: tracker)
+        XCTAssertEqual(tracker.current, .unknown)
+    }
+
+    // MARK: - Found by the attack pass (22 Dec 2026)
+
+    /// generate_skill names an app but proves nothing opened: it must not let
+    /// an AI app claim Motive is in front while a look-only app is.
+    func testGenerateSkillForgetsTheAppInsteadOfNamingIt() {
+        let tracker = FrontAppTracker()
+        tracker.opened("Comdata")
+        LookOnlyGuard.observe(tool: "generate_skill", arguments: ["app_name": .string("Motive")],
+                              succeeded: true, tracker: tracker)
+        XCTAssertEqual(tracker.current, .unknown)
+    }
+
+    /// Spotlight opens its top hit for a near-miss name, so the name is matched loosely.
+    func testANearMissNameOfALookOnlyAppIsStillLookOnly() {
+        for name in ["Comdat", "Comdata.", "Com-data", "COMDATA", "Cmdata"] {
+            XCTAssertNotNil(refusal("tap", .app(name)), name)
+        }
+        XCTAssertNil(refusal("tap", .app("Maps")))
+        XCTAssertNotNil(refusal("generate_skill", .unknown, ["app_name": .string("Comdat")]))
+    }
+
+    func testSetNetworkForgetsTheApp() {
+        let tracker = FrontAppTracker()
+        tracker.opened("Motive")
+        LookOnlyGuard.observe(tool: "set_network", arguments: [:], succeeded: true, tracker: tracker)
+        XCTAssertEqual(tracker.current, .unknown)
+    }
+}

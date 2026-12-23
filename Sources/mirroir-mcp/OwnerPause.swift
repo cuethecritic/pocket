@@ -23,7 +23,7 @@ import HelperLib
 /// (quitting iPhone Mirroring, unlocking the phone), it keeps the session:
 /// the agent can still read the screen, and input resumes when the owner
 /// says so. The pause is a file, so any process sets it and every server sees
-/// it on its next call; `--dangerously-skip-permissions` does not lift it.
+/// it on its next call; no setting lifts it but `resume`.
 enum OwnerPause {
 
     /// What the pause file holds.

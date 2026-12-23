@@ -13,8 +13,8 @@
  * License for the specific language governing permissions and limitations under
  * the License.
  */
-// ABOUTME: Refuses a tap that lands on the icon of an app blockedApps names, on the Home Screen or a Spotlight tile.
-// ABOUTME: launch_app checks blockedApps by name; this closes tapping the app's icon, or Return on its Spotlight top hit.
+// ABOUTME: Checks every tap and key before it is sent: a readable screen, no passcode or password prompt, no never-tap word,
+// ABOUTME: and no icon (or Spotlight Return) of an app blockedApps names. launch_app checks blockedApps by name.
 
 import CoreGraphics
 import Foundation
@@ -74,6 +74,19 @@ enum BlockedAppTapGuard {
         refusal(target: .point(point), bridge: ctx.bridge, describer: ctx.ocrDescriber, policy: policy)
     }
 
+    /// The refusal for a swipe or drag starting at `from`. Its first touch
+    /// lands where it starts: a short one is a tap, and a sideways one on a
+    /// list row can fire the row's full-swipe action, so the start is checked
+    /// as a tap is. A stroke from the top or bottom edge can leave the app
+    /// (Home, Notification Center), so the app in front is forgotten first.
+    static func strokeRefusal(from: CGPoint, ctx: TargetContext, policy: PermissionPolicy) -> String? {
+        if let height = ctx.bridge.getWindowInfo()?.size.height,
+           Double(from.y) <= LookOnlyGuard.edgeBand || Double(from.y) >= Double(height) - LookOnlyGuard.edgeBand {
+            FrontAppTracker.shared.forget()
+        }
+        return refusal(at: from, ctx: ctx, policy: policy)
+    }
+
     /// What a tap aims at: a point, or the screen text a step names.
     enum Target {
         case point(CGPoint)
@@ -81,18 +94,30 @@ enum BlockedAppTapGuard {
     }
 
     /// The refusal for a tap at `target` on the screen `describer` reads now.
-    /// A label is found the way a tap step finds it (`ElementMatcher`). Reads
-    /// the screen only when `policy` can refuse an app. A screen that cannot
-    /// be read is refused: the tap could open a blocked app, and a read that
-    /// times out is no proof it would not. Nil when there is no window to
-    /// tap, or a label is not on the screen.
+    /// Every tap is checked, in this order: the screen must read (a read that
+    /// fails or times out clears nothing); a passcode keypad is never tapped
+    /// (`SecretScreenGuard`); the text under the point, or the label a step
+    /// names, must hold no never-tap word, nor an ask-first word of the app in
+    /// front (`NeverTapGuard`); then the tap must not open an app `policy`
+    /// refuses. A label is found the way a tap step finds it (`ElementMatcher`).
+    /// Nil when there is no window to tap.
     static func refusal(
         target: Target, bridge: any WindowBridging, describer: any ScreenDescribing,
-        policy: PermissionPolicy
+        policy: PermissionPolicy, front: FrontApp = FrontAppTracker.shared.current
     ) -> String? {
-        guard policy.restrictsApps, let height = bridge.getWindowInfo()?.size.height else { return nil }
+        let askFirst = front.askFirstWords(policy)
+        if case .label(let text) = target, TapStepPoint.parse(text) == nil,
+           let refused = NeverTapGuard.refusal(
+               text: text, neverTap: policy.neverTapWords,
+               askFirst: askFirst, app: front.name) {
+            return refused
+        }
+        guard let height = bridge.getWindowInfo()?.size.height else { return nil }
         guard let screen = describer.describe() else { return unreadableRefusal(reason: "no frame was captured") }
         if let reason = screen.unfitForSafetyCheck { return unreadableRefusal(reason: reason) }
+        if SecretScreenGuard.showsPasscodeKeypad(screen.elements) {
+            return SecretScreenGuard.tapRefusal
+        }
         let point: CGPoint
         switch target {
         case .point(let given): point = given
@@ -105,14 +130,19 @@ enum BlockedAppTapGuard {
                 return nil
             }
         }
+        if let refused = NeverTapGuard.refusal(
+            at: point, elements: screen.elements, neverTap: policy.neverTapWords,
+            askFirst: askFirst, app: front.name) {
+            return refused
+        }
+        guard policy.restrictsApps else { return nil }
         return refusal(at: point, elements: screen.elements, windowHeight: Double(height), policy: policy)
     }
 
     /// The refusal for a tap whose screen could not be read for `reason`.
     static func unreadableRefusal(reason: String) -> String {
-        "The screen could not be read (\(reason)), so the tap cannot be checked against blockedApps. "
-            + "No input was sent. Retry once the screen reads (describe_screen), or remove the app "
-            + "from blockedApps."
+        "The screen could not be read (\(reason)), so the tap cannot be checked against the never-tap "
+            + "words and blockedApps. No input was sent. Retry once the screen reads (describe_screen)."
     }
 
     /// The names of the app Return could open from the Spotlight `elements`
@@ -164,18 +194,23 @@ enum BlockedAppTapGuard {
         text.contains { char in CGKeyMap.lookup(char).map { returnKeycodes.contains($0.keycode) } ?? false }
     }
 
-    /// The refusal for input that presses Return, on the screen `describer`
-    /// reads now, when Spotlight shows a top hit `policy` refuses. The caller
-    /// says whether its input presses Return; the screen is read only then,
-    /// and only when `policy` can refuse an app. Nil when the window or the
-    /// screen cannot be read, as for a tap.
-    static func returnRefusal(
+    /// The refusal for typing or a key press on the screen `describer` reads
+    /// now. Keys are never sent to a passcode or password prompt
+    /// (`SecretScreenGuard`), so the screen is read first and a read that
+    /// fails refuses the input. When the input presses Return and Spotlight
+    /// shows a top hit `policy` refuses, it is refused too. Nil when there is
+    /// no window.
+    static func keyInputRefusal(
         pressesReturn: Bool, bridge: any WindowBridging, describer: any ScreenDescribing,
         policy: PermissionPolicy
     ) -> String? {
+        guard let height = bridge.getWindowInfo()?.size.height else { return nil }
+        guard let screen = describer.describe() else {
+            return SecretScreenGuard.unreadableRefusal(reason: "no frame was captured")
+        }
+        if let reason = screen.unfitForSafetyCheck { return SecretScreenGuard.unreadableRefusal(reason: reason) }
+        if SecretScreenGuard.showsSecretEntry(screen.elements) { return SecretScreenGuard.keyRefusal }
         guard pressesReturn, policy.restrictsApps,
-              let height = bridge.getWindowInfo()?.size.height,
-              let screen = describer.describe(), screen.ocrFailure == nil,
               let refused = refusedTopHit(in: screen.elements, windowHeight: Double(height), policy: policy)
         else { return nil }
         return "Return would open Spotlight's top result, '\(refused.app)'. \(refused.reason) No input was sent."
