@@ -28,7 +28,7 @@ final class OutsideDataNoteTests: XCTestCase {
         let policy = PermissionPolicy(skipPermissions: true, config: nil)
         let registry = makeTestRegistry(bridge: StubBridge(), input: StubInput(), describer: describer)
         let server = MCPServer(policy: policy, transport: .stdio)
-        MirroirMCP.registerScreenTools(server: server, registry: registry, policy: policy)
+        MirroirMCP.registerScreenTools(server: server, registry: registry)
         MirroirMCP.registerTapTools(server: server, registry: registry, policy: policy)
         let response = server.handleRequest(JSONRPCRequest(
             jsonrpc: "2.0", id: .number(1), method: "tools/call",
