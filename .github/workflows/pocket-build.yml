@@ -24,7 +24,9 @@ jobs:
   test:
     # The guards in docs/POCKET-BIBLE.md are only trusted once their tests pass here.
     name: Unit tests
-    runs-on: macos-15
+    # Intel, like Cue's own Mac. GitHub's Apple Silicon runners were not taking jobs on 22 Dec 2026
+    # ("capacity constraints"); the release build below still builds for both.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
