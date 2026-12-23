@@ -27,7 +27,7 @@ final class ServeCommandTests: XCTestCase {
         let config = try ServeCommand.parseArguments([])
         XCTAssertEqual(config.port, 8765)
         XCTAssertEqual(config.tokenFile, ServeToken.defaultPath)
-        XCTAssertTrue(ServeToken.defaultPath.hasSuffix("/.mirroir-mcp/serve-token"))
+        XCTAssertTrue(ServeToken.defaultPath.hasSuffix("/" + (PermissionPolicy.globalConfigDir as NSString).lastPathComponent + "/serve-token"))
         XCTAssertEqual(config.allowedOrigins, [], "no browser origin is accepted unless named")
     }
 
@@ -73,8 +73,8 @@ final class ServeCommandTests: XCTestCase {
         XCTAssertEqual(publicMode.keyPath, "/k.pem")
         let defaults = try XCTUnwrap(try ServeCommand.parseArguments(["--public-url", "https://a.example"]).publicMode)
         XCTAssertEqual(defaults.port, 443)
-        XCTAssertTrue(defaults.certificatePath.hasSuffix("/.mirroir-mcp/tls/fullchain.pem"))
-        XCTAssertTrue(defaults.keyPath.hasSuffix("/.mirroir-mcp/tls/privkey.pem"))
+        XCTAssertEqual(defaults.certificatePath, PermissionPolicy.globalConfigDir + "/tls/fullchain.pem")
+        XCTAssertEqual(defaults.keyPath, PermissionPolicy.globalConfigDir + "/tls/privkey.pem")
         XCTAssertThrowsError(try ServeCommand.parseArguments(["--public-url", "https://a.example/mcp"]))
         XCTAssertThrowsError(try ServeCommand.parseArguments(["--public-url"]))
     }
