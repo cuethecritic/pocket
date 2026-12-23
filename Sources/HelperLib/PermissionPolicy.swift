@@ -134,8 +134,13 @@ public struct PermissionPolicy: Sendable {
     /// existing `~/.mirroir-mcp` (an install from before the rename), else
     /// `~/.pocket`. Exactly one folder is read, so settings never mix.
     public static var globalConfigDir: String {
-        let pocket = ("~/" + pocketDirName as NSString).expandingTildeInPath
-        let legacy = ("~/" + configDirName as NSString).expandingTildeInPath
+        homeConfigDir(home: ("~" as NSString).expandingTildeInPath)
+    }
+
+    /// `globalConfigDir` for the home folder `home`.
+    static func homeConfigDir(home: String) -> String {
+        let pocket = (home as NSString).appendingPathComponent(pocketDirName)
+        let legacy = (home as NSString).appendingPathComponent(configDirName)
         var isDirectory: ObjCBool = false
         if FileManager.default.fileExists(atPath: pocket, isDirectory: &isDirectory), isDirectory.boolValue {
             return pocket

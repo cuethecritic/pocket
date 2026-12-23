@@ -118,24 +118,14 @@ final class PermissionConfigNarrowingTests: XCTestCase {
     /// Pocket m6: settings live in ~/.pocket; a Mac set up before the rename
     /// keeps its ~/.mirroir-mcp; exactly one folder is read.
     func testTheHomeFolderIsPocketsOrAnExistingLegacyOne() throws {
-        let home = (("~" as NSString).expandingTildeInPath as NSString)
-        let pocket = home.appendingPathComponent(PermissionPolicy.pocketDirName)
-        let legacy = home.appendingPathComponent(PermissionPolicy.configDirName)
-        let fm = FileManager.default
-        let hadPocket = fm.fileExists(atPath: pocket), hadLegacy = fm.fileExists(atPath: legacy)
-        defer {
-            if !hadPocket { try? fm.removeItem(atPath: pocket) }
-            if !hadLegacy { try? fm.removeItem(atPath: legacy) }
-        }
-        guard !hadPocket, !hadLegacy else {
-            return XCTFail("the unit tests run under a throwaway home with no settings folder")
-        }
-        XCTAssertEqual(PermissionPolicy.globalConfigDir, pocket, "a new install uses ~/.pocket")
-        try fm.createDirectory(atPath: legacy, withIntermediateDirectories: true)
-        XCTAssertEqual(PermissionPolicy.globalConfigDir, legacy, "an old install keeps ~/.mirroir-mcp")
-        XCTAssertEqual(PermissionPolicy.configPath, "~/.mirroir-mcp/permissions.json")
-        try fm.createDirectory(atPath: pocket, withIntermediateDirectories: true)
-        XCTAssertEqual(PermissionPolicy.globalConfigDir, pocket, "~/.pocket wins once it exists")
-        XCTAssertEqual(PermissionPolicy.configPath, "~/.pocket/permissions.json")
+        let home = directory.appendingPathComponent("home").path
+        let pocket = (home as NSString).appendingPathComponent(PermissionPolicy.pocketDirName)
+        let legacy = (home as NSString).appendingPathComponent(PermissionPolicy.configDirName)
+        try FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: true)
+        XCTAssertEqual(PermissionPolicy.homeConfigDir(home: home), pocket, "a new install uses ~/.pocket")
+        try FileManager.default.createDirectory(atPath: legacy, withIntermediateDirectories: true)
+        XCTAssertEqual(PermissionPolicy.homeConfigDir(home: home), legacy, "an old install keeps ~/.mirroir-mcp")
+        try FileManager.default.createDirectory(atPath: pocket, withIntermediateDirectories: true)
+        XCTAssertEqual(PermissionPolicy.homeConfigDir(home: home), pocket, "~/.pocket wins once it exists")
     }
 }
