@@ -24,7 +24,7 @@ Pocket is Cue's copy of mirroir-mcp 0.56.0 (Apache 2.0, by Async-IO), imported u
 
 ## Security table
 
-From the security review of 19 Dec 2026 (a fresh agent tried to break it; the findings below were checked against the code on 20 Dec). Nothing here is fixed yet. Until the blockers are fixed, Pocket is not connected to an AI app on a phone that holds money, banking or password apps.
+From the security review of 19 Dec 2026 (a fresh agent tried to break it; the findings below were checked against the code on 20 Dec). B1 to B4 are built on branch pocket-blockers (22 Dec 2026, see "How the blockers were built" below) and are not on main until Cue's ship. Until they are, Pocket is not connected to an AI app on a phone that holds money, banking or password apps.
 
 | # | Severity | What's wrong now | Where | Guard to build | How it's proven |
 |---|---|---|---|---|---|
@@ -42,6 +42,13 @@ From the security review of 19 Dec 2026 (a fresh agent tried to break it; the fi
 | m4 | Minor | Upstream's AGENTS.md, hooks and agent files are still in the repo and point at private upstream repos. | AGENTS.md, .claude/, agents/ | Remove what doesn't apply to Pocket, keep credit in NOTICE. | Read-through. |
 | m5 | Minor | CI actions are pinned by tag, not by commit. | .github/workflows/pocket-build.yml | Pin each action to a commit. | Read-through. |
 | m6 | Minor | The `~/.pocket` settings folder named in POCKET-CHANGES.md isn't wired up; the code reads only `~/.mirroir-mcp`. | PermissionPolicy.swift, EnvConfig.swift | Read `~/.pocket` first, then `~/.mirroir-mcp`. Folds into M2. | Unit test. |
+
+### How the blockers were built (22 Dec 2026)
+
+- **B1.** `--dangerously-skip-permissions` and `--yolo` are refused by the stdio server with a message naming the allow list, as `serve` already did. The usage text no longer offers them. A tool opens only by the allow list. `PermissionPolicy.skipPermissions` stays as a field only tests set: no command line, setting or environment variable reaches it. Upstream's CI helper scripts that started the server with the flag now use a throwaway home whose permissions.json allows `*`.
+- **B2.** Every tap kind (`tap` by point or text, `long_press`, `double_tap`, `touch` begin, `run_steps` and `measure` taps) reads the screen first. It is refused when the read fails, when the text under the point or the label named holds a never-tap word as a whole word (any case; "Pay $40" yes, "Display" no), or when it holds an ask-first word of the app in front. The defaults are in code (`PermissionPolicy.defaultNeverTapWords`); `skipElements` adds to them and cannot empty them. The explorer skips the same words. Limit: a control drawn as an icon alone (a bin, a paper plane) has no word to read; its confirmation sheet ("Delete", "Send") is what gets refused.
+- **B3.** iPhone Mirroring shows pixels and names no app, so Pocket records the app `launch_app` (or a skill's launch step) opened. Home, the App Switcher, Spotlight, open_url, open_notification, reset_app, restart_mirroring and switch_target forget it. While a look-only app is in front only the read-only tools run (no taps, typing or swipes). While any app is look-only and the front app is unknown, only `launch_app` and `press_home` send input: each session starts with `launch_app` Motive. Motive's certify, agree and send are ask-first (`PermissionPolicy.defaultAskFirst`): Pocket refuses the tap and asks Cue to tap it himself; with the front app unknown every app's ask-first words count. Limits: a link inside a known app that opens another app is not seen, and if Cue changes apps on the phone himself Pocket still thinks the old app is in front until a call forgets it.
+- **B4.** `type_text`, `press_key`, `hold_keys` and `run_steps` type and key steps read the screen first and are refused when the read fails or the screen shows a passcode, password, PIN or sign-in code prompt (`## Secret Entry` in system-phrases.md) or a number pad. A tap on a number pad under such a prompt is refused too; a dialer's keypad is not.
 
 ## Order of work (needs Cue's yes before code)
 
@@ -77,6 +84,8 @@ Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for 
 
 | Date | What changed | By |
 | --- | --- | --- |
+| 22 Dec 2026 | Blockers B1 to B4 built on branch pocket-blockers (Cue: "yes"), with tests for each; how they work and their limits are under "How the blockers were built". Nine upstream tests changed only where they assumed a tap or key sends with no screen read first. | Claude |
+| 22 Dec 2026 | Step 1 and the Bible merged into main (Cue: "yes"). | Cue, with Claude |
 | 22 Dec 2026 | Added "Moving to a new Mac" (Cue plans to buy one). | Cue, with Claude |
 | 22 Dec 2026 | Step 1 done on branch pocket-ci-tests (f61756c, run 51187493200): every test runs and passes in CI, none skipped. XCTest executed 4,748 of 4,748 tests in 424 classes; swift-testing 375 of 375. SkillFileTests finds all 52 skills (pinned skills repo linked at .mirroir-mcp/skills); ACMEPebbleIssuanceTests runs against a real Pebble v2.10.3. The first try sat unrun for 15 minutes because GitHub had no free Mac runner; a rerun went through. Waiting on Cue's "ship" to merge into main; blockers B1 to B4 come next, on their own branch from here. | Claude |
 | 22 Dec 2026 | Decisions recorded: Pocket's purpose is Cue's Motive log in full, so Motive is full access (certify and dispatcher messages wait for his yes); look-only apps Comdata, Sidekick, EFS; Co-Authored-By on commits; the three upstream test groups fixed at their cause (remove the release-workflow test, pin the skills repo, install Pebble). | Cue, with Claude |
