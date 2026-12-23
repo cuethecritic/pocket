@@ -44,6 +44,9 @@ struct SystemPhrases: Sendable, Equatable {
         case navigation = "Navigation"
         /// A passcode, password or sign-in code prompt: keys are never sent to one.
         case secretEntry = "Secret Entry"
+        /// A screen whose taps open apps with no name to check (App Library,
+        /// Notification Center): taps are refused there while apps are blocked.
+        case appLaunchers = "App Launchers"
         /// Other fragments shown only while Spotlight covers the screen.
         case spotlightOverlay = "Spotlight Overlay"
         /// The whole label of the Home Screen's search pill.

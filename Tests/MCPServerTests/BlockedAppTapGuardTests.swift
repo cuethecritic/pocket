@@ -267,4 +267,38 @@ final class BlockedAppTapGuardTests: XCTestCase {
         XCTAssertTrue(BlockedAppTapGuard.typesReturn("Wal\rlet"))
         XCTAssertFalse(BlockedAppTapGuard.typesReturn("Wallet"))
     }
+
+    // MARK: - Pocket minor fixes (23 Dec 2026)
+
+    /// m1: Spotlight holding a query whose top result cannot be read clears
+    /// nothing: Return would open whatever is on top.
+    func testReturnIsRefusedWhenTheTopResultCannotBeRead() {
+        let unreadable = [el("Meilleur résultat", 86, 107), el("Q Wal", 107, 872)]
+        let refusal = BlockedAppTapGuard.keyInputRefusal(
+            pressesReturn: true, bridge: bridge(height), describer: describer(unreadable),
+            policy: blocking(["Wallet"]))
+        XCTAssertTrue(refusal?.contains("could not be read") == true, refusal ?? "nil")
+    }
+
+    /// m2: the App Library and Notification Center open apps from icons or rows
+    /// with no name to check, so a tap there is refused while apps are blocked.
+    func testATapOnTheAppLibraryOrNotificationCenterIsRefusedWhileAppsAreBlocked() {
+        for screen in [[el("App Library", 200, 80), el("Suggestions", 100, 150)],
+                       [el("Notification Center", 200, 60), el("Cash App", 120, 300)],
+                       [el("No Older Notifications", 200, 700)]] {
+            let refusal = BlockedAppTapGuard.refusal(
+                at: CGPoint(x: 120, y: 300), elements: screen, windowHeight: height, policy: blocking(["Wallet"]))
+            XCTAssertTrue(refusal?.contains("launch_app") == true, "\(screen.map(\.text)): \(refusal ?? "nil")")
+        }
+    }
+
+    func testTheShortcutsAppTakesNoTapWhileAppsAreBlocked() {
+        let refusal = BlockedAppTapGuard.refusal(
+            at: CGPoint(x: 120, y: 300), elements: [el("Morning", 120, 300)], windowHeight: height,
+            policy: blocking(["Wallet"]), front: .app("Shortcuts"))
+        XCTAssertTrue(refusal?.contains("Shortcuts") == true, refusal ?? "nil")
+        XCTAssertNil(BlockedAppTapGuard.refusal(
+            at: CGPoint(x: 120, y: 300), elements: [el("Morning", 120, 300)], windowHeight: height,
+            policy: blocking(["Wallet"]), front: .app("Motive")))
+    }
 }

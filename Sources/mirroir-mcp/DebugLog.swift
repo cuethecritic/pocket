@@ -75,8 +75,11 @@ enum DebugLog {
     /// and those of servers still running, are kept.
     static func start() {
         let dir = PermissionPolicy.globalConfigDir
-        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(
+            atPath: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         rotateIfLarger(than: EnvConfig.debugLogMaxBytes, path: logPath, rotatedPath: rotatedLogPath)
+        // A rotated log keeps its mode; one written before logs were 0600 is narrowed here.
+        chmod(rotatedLogPath, S_IRUSR | S_IWUSR)
         let mode = enabled ? "verbose" : "startup lines only"
         appendToFile("\n--- pid \(getpid()) started \(timestamp) (\(mode)) ---\n", path: logPath)
     }
@@ -118,10 +121,13 @@ enum DebugLog {
 
     /// Append `text` to the file at `path`, creating it when absent, in one
     /// `O_APPEND` write so lines from several processes never overwrite each other.
+    /// The log can hold screen text, so it is the owner's alone (0600), and a
+    /// file made readable to others before is narrowed on the next write.
     static func appendToFile(_ text: String, path: String) {
-        let fd = open(path, O_WRONLY | O_APPEND | O_CREAT, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH)
+        let fd = open(path, O_WRONLY | O_APPEND | O_CREAT, S_IRUSR | S_IWUSR)
         guard fd >= 0 else { return }
         defer { close(fd) }
+        fchmod(fd, S_IRUSR | S_IWUSR)
         let bytes = Array(text.utf8)
         _ = bytes.withUnsafeBufferPointer { write(fd, $0.baseAddress, $0.count) }
     }

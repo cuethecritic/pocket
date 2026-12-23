@@ -126,4 +126,21 @@ final class DebugLogTests: XCTestCase {
         XCTAssertTrue(written.hasPrefix("[relay "), written)
         XCTAssertTrue(written.hasSuffix("pid \(getpid())] a line for the file alone\n"), written)
     }
+
+    /// Pocket m3: the log can hold screen text, so only the owner may read it.
+    func testTheLogIsReadableByTheOwnerAlone() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("DebugLogMode-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fresh = dir.appendingPathComponent("fresh.log").path
+        DebugLog.appendToFile("line\n", path: fresh)
+        let freshMode = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: fresh)[.posixPermissions] as? Int)
+        XCTAssertEqual(freshMode & 0o777, 0o600)
+
+        let old = dir.appendingPathComponent("old.log").path
+        FileManager.default.createFile(atPath: old, contents: Data(), attributes: [.posixPermissions: 0o644])
+        DebugLog.appendToFile("line\n", path: old)
+        let oldMode = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: old)[.posixPermissions] as? Int)
+        XCTAssertEqual(oldMode & 0o777, 0o600, "a log made readable to others before is narrowed")
+    }
 }

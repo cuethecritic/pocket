@@ -65,6 +65,16 @@ Known limits, not fixed: the front app is kept per process, so Pocket is for one
 
 After an attack pass: fixed the project-folder skills, APP.md, agent profiles and prompts that M2 first missed, and took "skills" out of the M4 note (skills are now only Cue's own). Known limits, not fixed: the server's setup instructions to AI apps still name `npx -y mirroir-mcp` (they are skipped when Pocket's tools are already connected; changing them means regenerating upstream's plugin packages); the plugin, npm, mcpb and website folders still package upstream; a tap on a Notification Center or Lock Screen row can open a blocked app (only Home Screen and Spotlight icons are checked); replies routed to another Mac (remote mode, off) and the screen classification request to the AI app carry no note.
 
+### How the minor fixes were built (23 Dec 2026)
+
+- **m1.** When Spotlight holds a query and its top result can't be read, Return is refused while blockedApps is set.
+- **m2.** While blockedApps is set, taps are refused on the App Library, Notification Center and the Lock Screen's notification list (`## App Launchers` in system-phrases.md), and in the Shortcuts app. This also closes the attack pass's Notification Center finding.
+- **m3.** debug.log is created 0600, and a log made readable to others before is narrowed on the next write.
+- **m4.** The `.claude/settings.json` hooks and the `.claude/agents` and `.claude/skills` links into upstream's private repo are gone. AGENTS.md (which .claude/CLAUDE.md links to) now points at this Bible and drops upstream's private-rules and no-attribution lines. The example agent profiles in `agents/` are part of the product and stay. Credit stays in NOTICE.
+- **m5.** CI actions are pinned to commits (checkout v4.2.2, upload-artifact v4.6.2).
+- After an attack pass: a `run_steps` drag step is checked where it starts (from and to on one label is a tap); the Spotlight check counts any Spotlight with no readable name, not just one with a heading; the rotated log and the settings folder are narrowed (0600, 0700); the actions in setup-playwright are pinned; AGENTS.md no longer presents upstream's hooks or sibling repos as active. Known limits, not fixed: the App Switcher, Control Center, Today View and widgets can still open an app with no name check; the Shortcuts check needs launch_app to name Shortcuts in English; the App Launchers phrases were not yet read on Cue's phone (check on install day); graphs/ and notes/ in the settings folder keep default modes.
+- **m6.** Not built here: Claude's call, for Cue to overrule. About twenty places name `~/.mirroir-mcp`, so reading `~/.pocket` first belongs with the rename step, where every name changes at once. Until then the docs say `~/.mirroir-mcp`, and POCKET-CHANGES.md no longer names `~/.pocket`.
+
 ## Order of work (needs Cue's yes before code)
 
 1. Add `scripts/unit-tests.sh` to pocket-build.yml so every push runs the tests on macOS. Nothing else can be proven without it.
@@ -90,7 +100,7 @@ Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for 
 2. Pair the iPhone in the iPhone Mirroring app. Mirroring links the phone to one Mac at a time, so Pocket runs on whichever Mac it's paired with. Unpair the old Mac if it stays in use.
 3. Install Pocket from this repo's Apple Silicon build.
 4. Grant Screen Recording and Accessibility again. macOS ties these to each Mac and never carries them over. `mirroir doctor` names the app that needs each one. On macOS 27 the Accessibility pane is renamed (see docs/install.md).
-5. Copy the settings folder from the old Mac: `~/.mirroir-mcp` today, `~/.pocket` once m6 is done. It holds permissions.json and settings.json (look-only and blocked apps, never-tap words). Don't copy `debug.log` (it can hold screen text), `paused.json`, or `serve-token` and `tls/` (remote mode stays off; make new ones if it's ever turned on).
+5. Copy the settings folder from the old Mac: `~/.mirroir-mcp` (it becomes `~/.pocket` only with the rename step). It holds permissions.json and settings.json (look-only and blocked apps, never-tap words). Don't copy `debug.log` (it can hold screen text), `paused.json`, or `serve-token` and `tls/` (remote mode stays off; make new ones if it's ever turned on).
 6. Open Motive through Pocket and check the look-only and blocked app names still match the phone.
 7. Run `mirroir doctor` and one screen read. Both should pass before Pocket touches the log.
 8. Add a change log line here with the date and the new Mac.
@@ -99,6 +109,9 @@ Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for 
 
 | Date | What changed | By |
 | --- | --- | --- |
+| 23 Dec 2026 | Minor fixes green in CI (run 51378267019): XCTest 4,806 of 4,806, swift-testing 371 of 371. Attack-pass fixes in. Waiting on Cue's ship. | Claude |
+| 23 Dec 2026 | Minor fixes m1 to m5 built on branch pocket-minors (Cue: "go"); m6 moved to the rename step. | Claude |
+| 22 Dec 2026 | M1 to M4 shipped to main (Cue: "yes"). | Cue, with Claude |
 | 22 Dec 2026 | M1 to M4 green in CI (run 51258394731, Intel runner): XCTest 4,802 of 4,802, swift-testing 371 of 371. Attack-pass fixes in. Waiting on Cue's ship. | Claude |
 | 22 Dec 2026 | M1 to M4 built on branch pocket-majors (Cue: "yes"), with tests; how and their limits are under "How M1 to M4 were built". | Claude |
 | 22 Dec 2026 | Blockers shipped to main (Cue: "yes"). | Cue, with Claude |

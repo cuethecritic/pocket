@@ -66,6 +66,18 @@ Waze, iOS 27, 2026-11-16: "Re-center" and "14 min • 8.4 km".
 - min • .*km
 - min • .*mi
 
+## App Launchers
+
+Text of a screen whose taps open apps that carry no name under them: the App
+Library's search field, Notification Center and the Lock Screen's notification
+list. While blockedApps is set, Pocket refuses taps there; apps are opened
+with launch_app, which checks the name.
+
+- app library
+- notification center
+- notification centre
+- no older notifications
+
 ## Secret Entry
 
 Text of a screen that asks for a passcode, a password or a sign-in code: the

@@ -12,34 +12,21 @@ and the website (`website/`). See [README.md](README.md) and [CONTRIBUTING.md](C
 - `Tests/` — XCTest and swift-testing suites, run by `scripts/unit-tests.sh`.
 - `crates/` — the Cargo workspace members (`crates/mirroir-run/`, which replays scenarios on Linux
   CI); the workspace manifest, `Cargo.lock` and the Rust toolchain files sit at the repo root.
-- `.asyncio/` — git submodule of the public `Async-IO/build-config`: the shared hooks, the
-  validation and the limitation-register gates (`.asyncio/vendor/llm-registre`).
+- `.asyncio/` — upstream's hooks and gates (`Async-IO/build-config`). Pocket does not check it
+  out or run it; its CI is `.github/workflows/pocket-build.yml`.
 
-This is the public floor. The maintainer's rules, skills and subagents live in the private
-`Async-IO/savoir`, cloned (git-ignored) at `.savoir/`, imported at the end of this file;
-`.claude/skills` and `.claude/agents` point into it. An outside contributor works under this
-floor and CONTRIBUTING.md alone.
-
-## Before anything else
-
-No `PRIVATE-RULES-LOADED:` line in your context means the private rules did not load (no
-clone, or one made after this session started: imports load before hooks). If you have access
-to `Async-IO/savoir`, get them, then read and follow them as if they were this file:
-
-```bash
-git submodule update --init --recursive    # .asyncio carries savoir.sh
-bash .asyncio/ci/savoir.sh sync            # clones or refreshes .savoir/
-```
-
-Then read `.savoir/mirroir-mcp/AGENTS.md`. On the web, attach `Async-IO/savoir` too: `savoir.sh`
-clones the attached `../savoir`. If that fails, tell the user and work under this floor.
+This is **Pocket**, Cue Freeman's fork of mirroir-mcp (repo cuethecritic/pocket). Pocket's own
+rules, decisions and order of work are in [docs/POCKET-BIBLE.md](docs/POCKET-BIBLE.md); read it
+first. What Pocket changed from upstream is in [POCKET-CHANGES.md](POCKET-CHANGES.md). Upstream's
+private maintainer rules (`Async-IO/savoir`) do not apply here.
 
 ## Rules that always hold
 
-- Never `--no-verify`: the hooks enforce the commit format, the headers and the register gates.
-- No AI attribution in commit messages, pull request bodies or code comments.
+- Work on a branch; main is pushed only on Cue's "ship" or "yes".
+- Commit messages end with the Co-Authored-By line (Cue's decision, 22 Dec 2026).
 - Never rewrite commit authorship; keep the configured git identity.
-- Never commit a secret, token or credential: they live in the git-ignored `.envrc`.
+- Never commit a secret, token or credential.
+- No guard is weakened to make a test pass.
 
 ## Which Keyboard Shortcuts Reach iOS
 
@@ -97,7 +84,9 @@ After modifying any Swift source files, the running MCP server still uses the **
 
 ## Sibling Repositories
 
-This project has companion repos on the same machine. Reference them when needed:
+Upstream keeps companion repos beside its checkout. Pocket reads none of them from the working
+directory: skills and patterns come from `~/.mirroir-mcp` or `$MIRROIR_SKILLS` only (Pocket M2),
+and CI pins the skills repo to a commit. For reference:
 
 | Repo | Local Path | Purpose |
 |------|-----------|---------|
@@ -109,9 +98,7 @@ A compiled skill is a `.compiled.json` written next to its source (`check-about.
 ## Setup After Clone
 
 ```bash
-git submodule update --init --recursive   # .asyncio: hooks, validation, the llm-registre gates
-bash .asyncio/ci/bootstrap-repo.sh        # core.hooksPath=.asyncio/hooks, submodule.recurse, .savoir/ sync
-brew install ripgrep                      # required by the register gates
+# Pocket runs no upstream hooks: build and test with swift build and scripts/unit-tests.sh.
 ```
 
 The shared hooks in `.asyncio/hooks/` check every commit (conventional format, license and
@@ -252,7 +239,7 @@ When creating a new type or file, walk this checklist in order:
 
 - NEVER put business logic directly inside a tool registration handler. The handler parses args and delegates.
 - NEVER define a new protocol outside the protocol files, unless it is internal to a single file. System-boundary protocols go in one file per boundary family: `WindowProtocols.swift` (target window and session), `InputProtocols.swift` (input), `CaptureProtocols.swift` (capture, OCR, describers) and `Protocols.swift` (outside services: vision model, scene picker, HTTP). A family that outgrows its file, or a boundary that fits none, gets its own `<Family>Protocols.swift`. Exploration-domain protocols (strategy, explorer, navigation graph, backtracking, lifecycle, advising) go in `ExplorationProtocols.swift`.
-- NEVER add a new SPM target without discussing with ChefFamille first.
+- NEVER add a new SPM target without discussing with Cue first.
 - NEVER put types used only by `mirroir-mcp` into `HelperLib`. HelperLib is for cross-target shared types only.
 
 # Writing code
@@ -271,14 +258,12 @@ When creating a new type or file, walk this checklist in order:
 - NEVER add placeholder or dead code or mock or name variable starting with _
 - Do not hard code magic values
 - Do not leave implementation with "In future versions" or "Implement the code" or "Fall back". Always implement the real thing.
-- Commit without AI assistant-related commit messages. Do not reference AI assistance in git commits.
-- Do not add AI-generated commit text in commit messages
 - **Commit messages MUST use conventional commit format:** `type(scope): description`
   - Types: `feat`, `fix`, `chore`, `docs`, `test`, `refactor`, `ci`, `style`, `perf`, `build`, `revert`
   - Scope is optional. Multi-scope with `|` is permitted: `fix(module|context): description`
   - Examples: `feat: add check_health tool`, `fix(skills): handle YAML block scalars`, `docs: update architecture guide`
   - The shared `commit-msg` hook (`.asyncio/hooks/commit-msg`) enforces this: subject at most 100 characters,
-    a blank line 2, at most 2 non-blank lines, and no AI attribution of any kind.
+    a blank line 2. Pocket commits keep the Co-Authored-By line, so upstream's hook is not used here.
 - Always run validation after making changes: `swift build`, then `scripts/unit-tests.sh` (both test passes, Tier 2 below). A bare `swift test --skip IntegrationTests` deadlocks.
 
 ## Security Engineering Rules
@@ -419,4 +404,3 @@ Mocks are permitted ONLY in test code for:
 ### Rationale
 Skipped/ignored tests become forgotten tech debt. A red CI that gets ignored is worse than no CI at all.
 
-@.savoir/mirroir-mcp/AGENTS.md
