@@ -21,6 +21,8 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
+> **This is Pocket**, Cue Freeman's fork of [mirroir-mcp](https://github.com/jfarcand/mirroir-mcp). The npx, Homebrew, `.mcpb`, curl and mirroir.dev installs on this page and in these docs install **upstream mirroir-mcp, not Pocket**, without Pocket's guards. Install Pocket with [Installing Pocket](docs/install-pocket.md). What Pocket changes: [POCKET-CHANGES.md](POCKET-CHANGES.md) and [the Pocket Bible](docs/POCKET-BIBLE.md).
+
 Claude, Codex, Cursor or any MCP agent taps, types, swipes and reads your iPhone through macOS iPhone Mirroring, with the apps already signed in on it. Nothing to install on the phone.
 
 **Task:** *"Be my DJ on Spotify. Ask me what I'd like to hear, then build a playlist and play it."*
@@ -53,12 +55,7 @@ You need macOS 15 or later and an iPhone connected through [iPhone Mirroring](ht
 Set up mirroir-mcp so you can drive my iPhone: follow https://github.com/jfarcand/mirroir-mcp/blob/main/docs/onboarding.md step by step, and finish by reading back what my iPhone screen shows.
 ```
 
-Or install it yourself:
-
-```bash
-npx -y mirroir-mcp install    # or: brew tap jfarcand/tap && brew install mirroir-mcp
-npx -y mirroir-mcp doctor     # names anything left to fix
-```
+For Pocket, skip the paste above (it installs upstream) and follow [Installing Pocket](docs/install-pocket.md).
 
 Other clients (Claude Desktop, OpenClaw, Hermes Agent, VS Code): [Install](docs/install.md).
 

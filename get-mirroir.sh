@@ -1,13 +1,13 @@
 #!/bin/bash
-# ABOUTME: Curl-pipe-bash installer that clones the repo and delegates to mirroir.sh.
-# ABOUTME: Usage: curl -fsSL https://mirroir.dev/get-mirroir.sh | bash
+# ABOUTME: Installer that clones Pocket (cuethecritic/pocket) and delegates to mirroir.sh.
+# ABOUTME: Usage: bash get-mirroir.sh (mirroir.dev serves upstream's copy, which installs upstream, not Pocket).
 
 set -e
 
-REPO="https://github.com/jfarcand/mirroir-mcp.git"
-INSTALL_DIR="${MIRROIR_HOME:-$HOME/mirroir-mcp}"
+REPO="https://github.com/cuethecritic/pocket.git"
+INSTALL_DIR="${MIRROIR_HOME:-$HOME/pocket-src}"
 
-echo "=== mirroir-mcp installer ==="
+echo "=== Pocket installer ==="
 echo ""
 
 # --- Check prerequisites ---
