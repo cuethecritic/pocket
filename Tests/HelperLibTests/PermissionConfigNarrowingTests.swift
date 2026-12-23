@@ -100,4 +100,18 @@ final class PermissionConfigNarrowingTests: XCTestCase {
         let local = try file("project/permissions.json", "[1, 2]")
         XCTAssertEqual(PermissionPolicy.loadConfig(globalPath: global, localPath: local)?.allow, ["tap", "type_text"])
     }
+
+    /// Skills, agent profiles and prompts come from the home folder only: a
+    /// project's skill could ask for `${SECRET}` values, its profile could run a
+    /// command, and a `mirroir-skills` beside it could steer the explorer.
+    func testNoSkillAgentOrPromptFolderIsReadFromTheWorkingDirectory() {
+        let folders = PermissionPolicy.skillDirs + PermissionPolicy.agentDirs + PermissionPolicy.promptDirs
+            + PermissionPolicy.skillsCheckouts.filter {
+                $0 != ProcessInfo.processInfo.environment[PermissionPolicy.skillsCheckoutVariable]
+            }
+        for folder in folders {
+            XCTAssertTrue(folder.hasPrefix(PermissionPolicy.globalConfigDir), folder)
+        }
+        XCTAssertFalse(PermissionPolicy.skillsCheckouts.contains { $0.hasSuffix("/../mirroir-skills") })
+    }
 }

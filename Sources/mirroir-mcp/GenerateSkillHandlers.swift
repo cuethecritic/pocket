@@ -367,7 +367,8 @@ extension MirroirMCP {
         let appSkipPatterns = appDesc?.skipElements ?? []
         // Pocket's never-tap words go in as whole-word patterns, so the explorer
         // keeps off what a direct tap is refused on ("pay" skips Pay, not Display).
-        let neverTap = PermissionPolicy.defaultNeverTapWords.map {
+        let askFirst = FrontApp.unknown.askFirstWords(PermissionPolicy(skipPermissions: false, config: nil))
+        let neverTap = (PermissionPolicy.defaultNeverTapWords + askFirst).map {
             "/\\b" + NSRegularExpression.escapedPattern(for: $0) + "\\b/"
         }
         let mergedSkip = SkipPatterns.merge(

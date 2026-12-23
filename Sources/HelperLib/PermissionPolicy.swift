@@ -424,9 +424,11 @@ public struct PermissionPolicy: Sendable {
         }
     }
 
-    /// Returns the skill directories in resolution order (project-local first, then global).
+    /// The skill directory: the home folder's only. A project folder's skills
+    /// could ask the AI app to type `${SECRET}` values the server fills in, or
+    /// override one of the owner's skills by name (Pocket M2).
     public static var skillDirs: [String] {
-        [localConfigDir + "/skills", globalConfigDir + "/skills"]
+        [globalConfigDir + "/skills"]
     }
 
     /// Environment variable naming a mirroir-skills checkout. `mirroir-run`
@@ -435,23 +437,24 @@ public struct PermissionPolicy: Sendable {
     public static let skillsCheckoutVariable = "MIRROIR_SKILLS"
 
     /// The mirroir-skills checkouts the pattern loaders read, in resolution
-    /// order: `$MIRROIR_SKILLS` when set, the project-local then global skill
-    /// directories, then a `mirroir-skills` sibling of the working directory.
+    /// order: `$MIRROIR_SKILLS` when set, then the home skill directory. A
+    /// project folder or a `mirroir-skills` beside it is never read: an APP.md
+    /// there can make the explorer tap a control (Pocket M2).
     public static var skillsCheckouts: [String] {
         let environment = ProcessInfo.processInfo.environment[skillsCheckoutVariable]
             .flatMap { $0.isEmpty ? nil : $0 }
-        let sibling = FileManager.default.currentDirectoryPath + "/../mirroir-skills"
-        return [environment].compactMap { $0 } + skillDirs + [sibling]
+        return [environment].compactMap { $0 } + skillDirs
     }
 
-    /// Returns the agent profile directories in resolution order (project-local first, then global).
+    /// The agent profile directory: the home folder's only. A project's profile
+    /// could run a command or send the API key to another host (Pocket M2).
     public static var agentDirs: [String] {
-        [localConfigDir + "/agents", globalConfigDir + "/agents"]
+        [globalConfigDir + "/agents"]
     }
 
-    /// Returns the prompt directories in resolution order (project-local first, then global).
+    /// The prompt directory: the home folder's only (Pocket M2).
     public static var promptDirs: [String] {
-        [localConfigDir + "/prompts", globalConfigDir + "/prompts"]
+        [globalConfigDir + "/prompts"]
     }
 
     /// Upstream's options that exposed every tool regardless of the config.

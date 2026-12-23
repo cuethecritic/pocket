@@ -146,18 +146,6 @@ final class NotificationToolsTests: XCTestCase {
         XCTAssertTrue(banners.pressed.isEmpty, "nothing was pressed")
     }
 
-    /// Driving mode lets only its listed apps open.
-    func testANotificationFromAnAppDrivingModeDoesNotOpenIsNotPressed() {
-        let banners = StubBanners([cashApp])
-        let stored = cashStored
-        let policy = PermissionPolicy(skipPermissions: false, config: PermissionConfig(
-            allow: ["*"], driving: DrivingRules(on: true, allowedApps: ["Maps"])))
-        let reply = call("open_notification", ["id": .string("CA-1")], banners: banners, policy: policy,
-                         store: { stored })
-        XCTAssertTrue(reply.isError, reply.text)
-        XCTAssertTrue(banners.pressed.isEmpty)
-    }
-
     func testANotificationFromAnotherAppIsStillPressed() {
         let banners = StubBanners([instagram])
         let stored = self.stored

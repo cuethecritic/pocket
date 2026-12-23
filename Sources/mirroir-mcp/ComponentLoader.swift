@@ -33,14 +33,14 @@ enum ComponentLoader {
     }
 
     /// Search paths for element pattern .md files, in resolution order:
-    /// project-local and global overrides, then each skills checkout's `patterns/elements/`.
+    /// the home folder's overrides, then each skills checkout's `patterns/elements/`.
+    /// A project folder's components are never read (Pocket M2).
     static func searchPaths() -> [URL] {
-        let cwd = FileManager.default.currentDirectoryPath
         let home = ("~" as NSString).expandingTildeInPath
         let configDir = PermissionPolicy.configDirName
 
         let checkouts = PermissionPolicy.skillsCheckouts
-        let paths = [cwd + "/" + configDir + "/components", home + "/" + configDir + "/components"]
+        let paths = [home + "/" + configDir + "/components"]
             + checkouts.map { $0 + "/patterns/elements" }
         return paths.map { URL(fileURLWithPath: $0) }
     }

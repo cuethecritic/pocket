@@ -187,7 +187,7 @@ The AI system prompts are built into the binary. To replace one, drop a same-nam
 
 Prompt directories are searched in order, and the first non-empty file wins:
 
-1. `<cwd>/.mirroir-mcp/prompts/` (project-local)
+1. `<cwd>/.mirroir-mcp/prompts/` (project-local; Pocket never reads it)
 2. `~/.mirroir-mcp/prompts/` (global)
 3. The built-in prompt
 

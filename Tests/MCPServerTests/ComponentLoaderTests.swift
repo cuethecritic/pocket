@@ -126,6 +126,14 @@ final class ComponentLoaderTests: XCTestCase {
         XCTAssertTrue(AppDescriptionLoader.searchPaths().allSatisfy { $0.hasSuffix("/patterns/apps") })
     }
 
+    /// Pocket M2: a project folder's components and recipes are never read.
+    func testNoPatternFolderIsReadFromTheProjectFolder() {
+        let project = FileManager.default.currentDirectoryPath + "/" + PermissionPolicy.configDirName
+        XCTAssertFalse(ComponentLoader.searchPaths().contains { $0.path.hasPrefix(project + "/") })
+        XCTAssertFalse(RecipeLoader.searchPaths().contains { $0.hasPrefix(project + "/") })
+        XCTAssertFalse(AppDescriptionLoader.searchPaths().contains { $0.hasPrefix(project + "/") })
+    }
+
     func testSearchPathsIncludeHomePatternsElements() {
         let paths = ComponentLoader.searchPaths()
         let pathStrings = paths.map { $0.path }
