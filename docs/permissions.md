@@ -12,7 +12,7 @@ A call that does another tool's work is checked as that tool: `describe_screen` 
 
 ## Config File
 
-Create `~/.mirroir-mcp/permissions.json` (or `<cwd>/.mirroir-mcp/permissions.json` for project-local overrides):
+Create `~/.mirroir-mcp/permissions.json`. A `<cwd>/.mirroir-mcp/permissions.json` in the folder the server starts from can only take away: its `deny`, `blockedApps`, `lookOnlyApps`, `skipElements`, `confirmElements` and `askFirst` are added, and it can turn driving mode on, but its `allow` and `perApp` are never read.
 
 ```json
 {

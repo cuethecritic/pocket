@@ -70,23 +70,15 @@ struct TargetsFile: Codable, Sendable {
     }
 }
 
-/// Loads target configuration from disk following the same resolution pattern
-/// as PermissionPolicy: project-local first, then global.
+/// Loads target configuration from the home folder's config directory only:
+/// a project folder's targets.json could point Pocket at another window or
+/// device (Pocket M2).
 enum TargetConfigLoader {
 
     /// Load targets.json, returning nil if no file exists.
     static func load() -> TargetsFile? {
-        let localPath = PermissionPolicy.localConfigDir + "/targets.json"
-        let globalPath = PermissionPolicy.globalConfigDir + "/targets.json"
-
-        let path: String
-        if FileManager.default.fileExists(atPath: localPath) {
-            path = localPath
-        } else if FileManager.default.fileExists(atPath: globalPath) {
-            path = globalPath
-        } else {
-            return nil
-        }
+        let path = PermissionPolicy.globalConfigDir + "/targets.json"
+        guard FileManager.default.fileExists(atPath: path) else { return nil }
 
         do {
             let data = try Data(contentsOf: URL(fileURLWithPath: path))

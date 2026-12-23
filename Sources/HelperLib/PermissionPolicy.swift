@@ -58,7 +58,8 @@ public struct DrivingRules: Codable, Sendable, Equatable {
 }
 
 /// JSON-decodable permission configuration loaded from ~/.mirroir-mcp/permissions.json.
-/// The loader checks project-local (<cwd>/.mirroir-mcp/) first, then global (~/.mirroir-mcp/).
+/// The home folder's file decides; a project-local (<cwd>/.mirroir-mcp/) file can only
+/// take tools and apps away (`narrowed(by:)`).
 public struct PermissionConfig: Codable, Sendable {
     /// Whitelist of mutating tools to allow (case-insensitive).
     public var allow: [String]?
@@ -393,25 +394,30 @@ public struct PermissionPolicy: Sendable {
         return false
     }
 
-    /// Load permission config, checking project-local directory first then global.
-    /// Returns nil if no file exists or is malformed (fail-closed defaults).
+    /// Load permission config: the home folder's permissions.json, narrowed by
+    /// a project-local one (Pocket M2). Nil when the home file is missing or
+    /// malformed and no project file narrows it (fail-closed defaults).
     public static func loadConfig() -> PermissionConfig? {
-        let localPath = localConfigDir + "/permissions.json"
-        let globalPath = globalConfigDir + "/permissions.json"
+        loadConfig(globalPath: globalConfigDir + "/permissions.json", localPath: localConfigDir + "/permissions.json")
+    }
 
-        let path: String
-        if FileManager.default.fileExists(atPath: localPath) {
-            path = localPath
-        } else if FileManager.default.fileExists(atPath: globalPath) {
-            path = globalPath
-        } else {
-            return nil
-        }
+    /// `loadConfig()` over two given files. A project file in the home folder
+    /// itself is the home file, read once.
+    static func loadConfig(globalPath: String, localPath: String) -> PermissionConfig? {
+        let global = readConfig(atPath: globalPath)
+        let same = URL(fileURLWithPath: localPath).standardizedFileURL.resolvingSymlinksInPath()
+            == URL(fileURLWithPath: globalPath).standardizedFileURL.resolvingSymlinksInPath()
+        guard !same, FileManager.default.fileExists(atPath: localPath),
+              let local = readConfig(atPath: localPath) else { return global }
+        fputs("Note: \(localPath) can only take tools and apps away; the allow list is \(globalPath)'s\n", stderr)
+        return (global ?? PermissionConfig()).narrowed(by: local)
+    }
 
+    /// One permissions.json, or nil when it is missing or malformed.
+    static func readConfig(atPath path: String) -> PermissionConfig? {
+        guard FileManager.default.fileExists(atPath: path) else { return nil }
         do {
-            let data = try Data(contentsOf: URL(fileURLWithPath: path))
-            let decoder = JSONDecoder()
-            return try decoder.decode(PermissionConfig.self, from: data)
+            return try JSONDecoder().decode(PermissionConfig.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
         } catch {
             fputs("Warning: Failed to parse permissions config at \(path): \(error.localizedDescription)\n", stderr)
             return nil

@@ -22,9 +22,8 @@ import Foundation
 /// to `MIRROIR_*` environment variables, then to ``TimingConstants`` defaults.
 ///
 /// Resolution order for each key (first found wins):
-/// 1. `settings.json` value (project-local `<cwd>/.mirroir-mcp/settings.json`,
-///    then global `~/.mirroir-mcp/settings.json`; or the one file
-///    `MIRROIR_SETTINGS_FILE` names, which replaces both)
+/// 1. `settings.json` value (`~/.mirroir-mcp/settings.json`, or the one file
+///    `MIRROIR_SETTINGS_FILE` names instead; a project folder's file is never read)
 /// 2. `MIRROIR_<SCREAMING_SNAKE_CASE>` environment variable
 /// 3. ``TimingConstants`` default
 ///
@@ -40,7 +39,6 @@ public enum EnvConfig {
     /// Loaded settings dictionary. Lazily initialized once from settings.json.
     nonisolated(unsafe) static let settings: [String: Any] = loadSettings(
         environment: env,
-        localConfigDir: PermissionPolicy.localConfigDir,
         globalConfigDir: PermissionPolicy.globalConfigDir)
 
     // MARK: - Cursor & Input Settling
