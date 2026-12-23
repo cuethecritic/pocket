@@ -17,6 +17,7 @@
 // ABOUTME: Verifies built-in catalog loading, disk override behavior, and search path ordering.
 
 import XCTest
+import HelperLib
 @testable import mirroir_mcp
 
 final class ComponentLoaderTests: XCTestCase {
