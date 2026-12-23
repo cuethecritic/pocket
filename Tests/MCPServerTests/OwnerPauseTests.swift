@@ -158,7 +158,7 @@ final class OwnerPauseTests: XCTestCase {
 
     func testAPausedServerRefusesATapEvenWithPermissionsSkipped() throws {
         let input = StubInput()
-        let server = server(input: input, describer: StubDescriber())
+        let server = server(input: input, describer: readableBlankDescriber())
         _ = try OwnerPause.pause(reason: "dinner")
         let reply = call(server, "tap", ["x": .number(10), "y": .number(10)])
         XCTAssertTrue(reply.isError)

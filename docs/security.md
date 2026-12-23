@@ -109,7 +109,10 @@ Beyond the `allow` whitelist, the config supports:
 
 - **`deny`** — a blocklist that overrides `allow`. A tool in `deny` is refused even if it is also in `allow` (or if `allow` is `"*"`).
 - **`perApp`** — per-app `allow`/`deny` rules layered on top of the global lists during exploration of a named app. A per-app `deny` blocks a globally-allowed tool; a per-app `allow` opens a globally-denied tool. Useful for locking down typing or URL opening while exploring a sensitive app.
-- **`skipElements`** — element text patterns the explorer must never tap (case-insensitive containment).
+- **`skipElements`** — words of controls never to tap, added to Pocket's own list (Delete, Remove, Erase, Pay, Send money, Transfer, Confirm purchase, Buy, Subscribe, Sign out). Every kind of tap is refused on one, and the explorer skips them.
+- **`lookOnlyApps`** — apps where only the read-only tools run; while one is listed, input waits for `launch_app` to name the app in front.
+- **`askFirst`** — per app, controls only the owner taps (Motive's certify and send by default).
+- Typing and keys are never sent to a passcode, password or code prompt, and every tap and key reads the screen first: a failed read refuses the input.
 - **`blockedApps`** — app names mirroir refuses to open, by any route it can check: `launch_app` (including the app Spotlight's top hit would open), `reset_app`, `measure`, `run_steps`, a tap on the app's labelled icon, and `open_url` deep links. See [permissions.md](permissions.md) for the full list and what is not covered.
 
 There is no switch that bypasses permission gating: `--dangerously-skip-permissions` and `--yolo` are refused in every mode.

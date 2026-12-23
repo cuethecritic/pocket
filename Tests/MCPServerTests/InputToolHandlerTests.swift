@@ -77,7 +77,7 @@ final class InputToolHandlerTests: XCTestCase {
         let response = callTool("tap", args: ["x": .number(100), "y": .number(200)])
         XCTAssertFalse(isError(response))
         let text = extractText(response)
-        XCTAssertEqual(text, "Tapped at (100, 200)")
+        XCTAssertTrue(text?.hasPrefix("Tapped at (100, 200)") == true, text ?? "nil")
     }
 
     func testTapSubsystemError() {

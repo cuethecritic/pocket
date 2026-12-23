@@ -110,7 +110,8 @@ final class InlineStepRunnerTests: XCTestCase {
         XCTAssertEqual(input.tapCalls.first?.x, 324)
         XCTAssertEqual(input.tapCalls.first?.y, 113)
         XCTAssertEqual(input.typeCalls, ["weather"])
-        XCTAssertEqual(describer.describeCallCount, 2, "a read just before the point, and the final one")
+        XCTAssertEqual(describer.describeCallCount, 4,
+                       "the input check before the tap and the type, a read just before the point, and the final one")
     }
 
     // MARK: - A tap the screen did not answer
@@ -130,7 +131,8 @@ final class InlineStepRunnerTests: XCTestCase {
         let after = ScreenDescriber.DescribeResult(
             elements: [TapPoint(text: "Games", tapX: 60, tapY: 100, confidence: 0.99)],
             screenshotBase64: "")
-        describer.describeResults = [describer.describeResult, after]
+        // The input check reads first, then the step finds "Search", then the read after.
+        describer.describeResults = [describer.describeResult, describer.describeResult, after]
         let result = call(makeServer(policy: allowAll), "tap", ["text": .string("Search")])
         XCTAssertFalse(result.isError, result.text)
         XCTAssertFalse(result.text.contains("read the same"), result.text)
@@ -183,7 +185,8 @@ final class InlineStepRunnerTests: XCTestCase {
         let after = ScreenDescriber.DescribeResult(
             elements: [TapPoint(text: "Games", tapX: 60, tapY: 100, confidence: 0.99)],
             screenshotBase64: "")
-        describer.describeResults = [describer.describeResult, after]
+        // The input check reads first, then the read before the tap, then the read after.
+        describer.describeResults = [describer.describeResult, describer.describeResult, after]
         let result = call(makeServer(policy: allowAll), "tap", ["x": .number(198), "y": .number(56)])
         XCTAssertFalse(result.isError, result.text)
         XCTAssertFalse(result.text.contains("read the same"), result.text)
@@ -327,7 +330,7 @@ final class InlineStepRunnerTests: XCTestCase {
     }
 
     func testATapByTextThatMissesListsWhatIsVisible() {
-        let result = call(makeServer(policy: allowAll), "tap", ["text": .string("Buy")])
+        let result = call(makeServer(policy: allowAll), "tap", ["text": .string("Checkout")])
         XCTAssertTrue(result.isError)
         XCTAssertTrue(input.tapCalls.isEmpty)
         XCTAssertTrue(result.text.contains("Visible: [Search, Today]"), result.text)
