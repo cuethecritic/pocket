@@ -46,16 +46,28 @@ enum SecretScreenGuard {
         return asks || showsKeypad(elements)
     }
 
-    /// Whether `elements` show an iOS number pad.
+    /// How many of the ten digits, each read as an element of its own, make
+    /// a number pad drawn without letters (an app's own PIN pad).
+    static let digitThreshold = 8
+
+    /// Whether `elements` show iOS's number pad, with letters under its digits.
     static func showsKeypad(_ elements: [TapPoint]) -> Bool {
         let shown = Set(elements.map { SystemPhrases.fold($0.text).trimmingCharacters(in: .whitespaces) })
         return shown.intersection(keypadLetters).count >= keypadThreshold
     }
 
+    /// Whether `elements` show the digits alone, each its own element: an
+    /// app's PIN pad, but also a chart's hour ticks (Motive's log grid), so it
+    /// counts only under a secret prompt.
+    static func showsDigitPad(_ elements: [TapPoint]) -> Bool {
+        let shown = Set(elements.map { SystemPhrases.fold($0.text).trimmingCharacters(in: .whitespaces) })
+        return shown.filter { $0.count == 1 && $0.first?.isNumber == true }.count >= digitThreshold
+    }
+
     /// Whether `elements` show a number pad under a secret prompt: the phone's
     /// passcode, or an app's PIN. A dialer's keypad asks for nothing.
     static func showsPasscodeKeypad(_ elements: [TapPoint]) -> Bool {
-        guard showsKeypad(elements) else { return false }
+        guard showsKeypad(elements) || showsDigitPad(elements) else { return false }
         let phrases = secretPhrases
         return elements.contains { element in
             let text = SystemPhrases.fold(element.text)

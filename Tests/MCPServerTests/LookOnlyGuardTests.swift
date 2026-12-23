@@ -106,4 +106,32 @@ final class LookOnlyGuardTests: XCTestCase {
         LookOnlyGuard.observe(step: .home, succeeded: true, tracker: tracker)
         XCTAssertEqual(tracker.current, .unknown)
     }
+
+    // MARK: - Found by the attack pass (22 Dec 2026)
+
+    /// generate_skill names an app but proves nothing opened: it must not let
+    /// an AI app claim Motive is in front while a look-only app is.
+    func testGenerateSkillForgetsTheAppInsteadOfNamingIt() {
+        let tracker = FrontAppTracker()
+        tracker.opened("Comdata")
+        LookOnlyGuard.observe(tool: "generate_skill", arguments: ["app_name": .string("Motive")],
+                              succeeded: true, tracker: tracker)
+        XCTAssertEqual(tracker.current, .unknown)
+    }
+
+    /// Spotlight opens its top hit for a near-miss name, so the name is matched loosely.
+    func testANearMissNameOfALookOnlyAppIsStillLookOnly() {
+        for name in ["Comdat", "Comdata.", "Com-data", "COMDATA", "Cmdata"] {
+            XCTAssertNotNil(refusal("tap", .app(name)), name)
+        }
+        XCTAssertNil(refusal("tap", .app("Maps")))
+        XCTAssertNotNil(refusal("generate_skill", .unknown, ["app_name": .string("Comdat")]))
+    }
+
+    func testSetNetworkForgetsTheApp() {
+        let tracker = FrontAppTracker()
+        tracker.opened("Motive")
+        LookOnlyGuard.observe(tool: "set_network", arguments: [:], succeeded: true, tracker: tracker)
+        XCTAssertEqual(tracker.current, .unknown)
+    }
 }

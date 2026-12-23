@@ -176,4 +176,45 @@ final class NeverTapGuardTests: XCTestCase {
                                      config: PermissionConfig(askFirst: ["motive": ["submit"]]))
         XCTAssertEqual(FrontApp.app("Motive").askFirstWords(extra), ["certify", "agree", "send", "submit"])
     }
+
+    // MARK: - Found by the attack pass (22 Dec 2026)
+
+    /// iOS buttons and rows reach far past their text: a tap at the edge of a
+    /// full-width "Sign Out" lands on it. Side-by-side buttons keep their halves.
+    func testATapOnAButtonsPaddingIsRefusedButItsNeighbourIsNot() {
+        let signOut = [el("Sign Out", 207, 600, width: 60)]
+        XCTAssertNotNil(NeverTapGuard.refusal(at: CGPoint(x: 30, y: 605), elements: signOut,
+                                              neverTap: policy.neverTapWords, askFirst: [], app: nil))
+        let sheet = [el("Cancel", 100, 700, width: 50), el("Delete", 300, 700, width: 50)]
+        XCTAssertNil(NeverTapGuard.refusal(at: CGPoint(x: 60, y: 700), elements: sheet,
+                                           neverTap: policy.neverTapWords, askFirst: [], app: nil))
+        XCTAssertNotNil(NeverTapGuard.refusal(at: CGPoint(x: 360, y: 700), elements: sheet,
+                                              neverTap: policy.neverTapWords, askFirst: [], app: nil))
+    }
+
+    /// A swipe or drag that starts on a control touches it first: a zero-length
+    /// one is a tap, and a sideways one on a row can fire its full-swipe action.
+    func testASwipeOrDragStartingOnANeverTapWordIsRefused() {
+        let stroke: [String: JSONValue] = ["from_x": .number(200), "from_y": .number(700),
+                                           "to_x": .number(200), "to_y": .number(700)]
+        for tool in ["swipe", "drag"] {
+            let result = call(server(payScreen), tool, stroke)
+            XCTAssertTrue(result.isError, tool)
+            XCTAssertTrue(result.text.contains("never-tap"), "\(tool): \(result.text)")
+            XCTAssertTrue(input.swipeCalls.isEmpty && input.dragCalls.isEmpty, tool)
+        }
+    }
+
+    func testHyphenatedAndOtherWordsForTheSameActionsMatch() {
+        for label in ["Sign-out", "Log Out", "Logout", "Checkout", "Withdraw"] {
+            XCTAssertNotNil(NeverTapGuard.matchedWord(in: label, words: policy.neverTapWords), label)
+        }
+    }
+
+    /// launch_app opens Spotlight's top hit, so a near-miss name still opens Motive.
+    func testANearMissNameKeepsMotivesAskFirstWords() {
+        for name in ["Motive.", "motive ", "Motiv", "MOTIVE"] {
+            XCTAssertEqual(FrontApp.app(name).askFirstWords(policy), ["certify", "agree", "send"], name)
+        }
+    }
 }

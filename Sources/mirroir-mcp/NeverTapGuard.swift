@@ -42,7 +42,7 @@ enum NeverTapGuard {
 
     /// The first of `words` that `text` holds, or nil.
     static func matchedWord(in text: String, words: [String]) -> String? {
-        let folded = SystemPhrases.fold(text)
+        let folded = SystemPhrases.fold(text).replacingOccurrences(of: "-", with: " ")
         let range = NSRange(folded.startIndex..., in: folded)
         for word in words {
             let body: String
@@ -59,19 +59,31 @@ enum NeverTapGuard {
         return nil
     }
 
-    /// Whether `point` lands on the control `element`'s text labels.
-    static func isOn(_ point: CGPoint, _ element: TapPoint) -> Bool {
+    /// How far `point` is, across, from `element`'s text: 0 inside it.
+    static func horizontalGap(_ point: CGPoint, _ element: TapPoint) -> Double {
         let halfWidth = (element.width ?? Double(element.text.count) * pointsPerCharacter) / 2
-        return abs(Double(point.x) - element.tapX) <= halfWidth + horizontalSlack
-            && abs(Double(point.y) - element.tapY) <= verticalReach
+        return max(0, abs(Double(point.x) - element.tapX) - halfWidth)
+    }
+
+    /// The texts whose control `point` may land on: every text within
+    /// `horizontalSlack` of it, and the nearest text on its row, since iOS
+    /// buttons and rows reach far past their text (a full-width "Sign Out").
+    /// Two buttons side by side ("Cancel", "Delete") each keep their own half.
+    static func candidates(at point: CGPoint, in elements: [TapPoint]) -> [TapPoint] {
+        let row = elements.filter {
+            $0.text != CoreMLElementDetector.iconLabel && abs(Double(point.y) - $0.tapY) <= verticalReach
+        }
+        let near = row.filter { horizontalGap(point, $0) <= horizontalSlack }
+        let nearest = row.min { horizontalGap(point, $0) < horizontalGap(point, $1) }
+        return near + (nearest.map { [$0] } ?? [])
     }
 
     /// The refusal for a tap at `point` on the screen `elements` show, or nil
-    /// when no text under it holds a never-tap or ask-first word.
+    /// when no text it may land on holds a never-tap or ask-first word.
     static func refusal(
         at point: CGPoint, elements: [TapPoint], neverTap: [String], askFirst: [String], app: String?
     ) -> String? {
-        for element in elements where element.text != CoreMLElementDetector.iconLabel && isOn(point, element) {
+        for element in candidates(at: point, in: elements) {
             if let reason = refusal(text: element.text, neverTap: neverTap, askFirst: askFirst, app: app) {
                 return "The tap at (\(Int(point.x)), \(Int(point.y))) lands on '\(element.text)'. \(reason)"
             }

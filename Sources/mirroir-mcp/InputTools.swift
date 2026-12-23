@@ -86,6 +86,10 @@ extension MirroirMCP {
                 if let refusal = parsedMode.refusal { return refusal }
                 let cursorMode = parsedMode.mode
 
+                if let refusal = BlockedAppTapGuard.strokeRefusal(
+                    from: CGPoint(x: fromX, y: fromY), ctx: ctx, policy: policy) {
+                    return .error(refusal)
+                }
                 let send = { (durationMs: Int) in
                     input.swipe(fromX: fromX, fromY: fromY, toX: toX, toY: toY,
                                 durationMs: durationMs, cursorMode: cursorMode)
@@ -152,6 +156,10 @@ extension MirroirMCP {
                 if let refusal = parsedMode.refusal { return refusal }
                 let cursorMode = parsedMode.mode
 
+                if let refusal = BlockedAppTapGuard.strokeRefusal(
+                    from: CGPoint(x: fromX, y: fromY), ctx: ctx, policy: policy) {
+                    return .error(refusal)
+                }
                 if let error = input.drag(
                     fromX: fromX, fromY: fromY,
                     toX: toX, toY: toY,

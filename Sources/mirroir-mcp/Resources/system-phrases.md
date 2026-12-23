@@ -85,6 +85,13 @@ himself. A fragment is enough, and a screen that only mentions a password
 - enter pin
 - enter your pin
 - pin code
+- card pin
+- your pin
+- security code
+- enter the code
+- code we sent
+- code sent to
+- passkey
 - code d'accès
 - mot de passe
 - contraseña

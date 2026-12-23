@@ -31,10 +31,15 @@ enum LookOnlyGuard {
     static let leaveTools: Set<String> = ["press_home", "launch_app"]
 
     /// Tools after which the app in front can no longer be named.
+    /// `set_network` may leave Settings in front.
     static let leavingTools: Set<String> = [
         "press_home", "press_app_switcher", "spotlight", "open_url", "open_notification",
-        "reset_app", "restart_mirroring", "switch_target",
+        "reset_app", "restart_mirroring", "switch_target", "set_network",
     ]
+
+    /// How close to the top or bottom edge, in points, a swipe or drag starts
+    /// when it may be iOS's Home or Notification Center gesture.
+    static let edgeBand = 50.0
 
     /// Why a call to `tool` is refused with `front` in front, or nil when it
     /// may run: no app is look-only, the tool sends no input, or it only
@@ -88,7 +93,9 @@ enum LookOnlyGuard {
         case "launch_app":
             if succeeded, let name = arguments["name"]?.asString() { tracker.opened(name) } else { tracker.forget() }
         case "generate_skill":
-            if let app = arguments["app_name"]?.asString() { tracker.opened(app) } else { tracker.forget() }
+            // The explorer names an app but does not prove it opened it, and it
+            // ends wherever its last screen was.
+            tracker.forget()
         case "press_key":
             let key = arguments["key"]?.asString() ?? ""
             let modifiers = arguments["modifiers"]?.asStringArray() ?? []

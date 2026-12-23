@@ -74,6 +74,19 @@ enum BlockedAppTapGuard {
         refusal(target: .point(point), bridge: ctx.bridge, describer: ctx.ocrDescriber, policy: policy)
     }
 
+    /// The refusal for a swipe or drag starting at `from`. Its first touch
+    /// lands where it starts: a short one is a tap, and a sideways one on a
+    /// list row can fire the row's full-swipe action, so the start is checked
+    /// as a tap is. A stroke from the top or bottom edge can leave the app
+    /// (Home, Notification Center), so the app in front is forgotten first.
+    static func strokeRefusal(from: CGPoint, ctx: TargetContext, policy: PermissionPolicy) -> String? {
+        if let height = ctx.bridge.getWindowInfo()?.size.height,
+           Double(from.y) <= LookOnlyGuard.edgeBand || Double(from.y) >= Double(height) - LookOnlyGuard.edgeBand {
+            FrontAppTracker.shared.forget()
+        }
+        return refusal(at: from, ctx: ctx, policy: policy)
+    }
+
     /// What a tap aims at: a point, or the screen text a step names.
     enum Target {
         case point(CGPoint)

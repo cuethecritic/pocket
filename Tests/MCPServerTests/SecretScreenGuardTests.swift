@@ -135,4 +135,44 @@ final class SecretScreenGuardTests: XCTestCase {
         XCTAssertFalse(typed.isError, typed.text)
         XCTAssertEqual(input.typeCalls, ["Fuel"])
     }
+
+    // MARK: - Found by the attack pass (22 Dec 2026)
+
+    func testMoreWaysOfAskingForASecretAreTold() {
+        for text in ["Enter Card PIN", "Security code", "Enter the code we sent to (•••) •••-1234",
+                     "Use your passkey"] {
+            XCTAssertTrue(SecretScreenGuard.showsSecretEntry([el(text)]), text)
+        }
+    }
+
+    /// An app's own PIN pad has digits and no letters.
+    func testADigitOnlyPinPadUnderAPromptIsAPasscodeKeypad() {
+        let pad = [el("Enter your PIN", 200, 150)]
+            + (0...9).map { el(String($0), Double(80 + ($0 % 3) * 120), Double(300 + $0 * 40)) }
+        XCTAssertTrue(SecretScreenGuard.showsPasscodeKeypad(pad))
+        let result = call(server(pad), "tap", ["x": .number(80), "y": .number(300)])
+        XCTAssertTrue(result.isError, result.text)
+        XCTAssertTrue(input.tapCalls.isEmpty)
+    }
+
+    /// Motive's log grid prints its hours as single digits: that is no PIN pad,
+    /// so typing a remark there still goes through.
+    func testAnHourGridIsNoSecretScreen() {
+        let grid = ["M", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "N", "Add Remark"]
+            .enumerated().map { el($0.element, Double(20 + $0.offset * 25), 400) }
+        XCTAssertFalse(SecretScreenGuard.showsSecretEntry(grid))
+        XCTAssertFalse(SecretScreenGuard.showsPasscodeKeypad(grid))
+        let typed = call(server(grid), "type_text", ["text": .string("Fuel")])
+        XCTAssertFalse(typed.isError, typed.text)
+    }
+
+    /// A frame caught between two screens reads blank and proves nothing.
+    func testABlankFrameRefusesTyping() {
+        let describer = StubDescriber()
+        describer.describeResult = ScreenDescriber.DescribeResult(elements: [], screenshotBase64: "",
+                                                                  screenBlank: true)
+        XCTAssertNotNil(BlockedAppTapGuard.keyInputRefusal(
+            pressesReturn: false, bridge: StubBridge(), describer: describer,
+            policy: PermissionPolicy(skipPermissions: true, config: nil)))
+    }
 }

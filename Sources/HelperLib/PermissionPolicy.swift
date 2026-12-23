@@ -207,6 +207,8 @@ public struct PermissionPolicy: Sendable {
     public static let defaultNeverTapWords: [String] = [
         "delete", "remove", "erase", "pay", "send money", "transfer",
         "confirm purchase", "buy", "subscribe", "sign out",
+        // The same actions under the other words iOS apps print for them.
+        "log out", "signout", "logout", "checkout", "withdraw",
     ]
 
     /// The never-tap words in force: the defaults, then `skipElements`.
@@ -224,17 +226,43 @@ public struct PermissionPolicy: Sendable {
     /// The ask-first words for `app` (case-insensitive): the defaults, then
     /// permissions.json's `askFirst`.
     public func askFirstWords(for app: String) -> [String] {
-        let key = app.trimmingCharacters(in: .whitespaces).lowercased()
         let pick: ([String: [String]]) -> [String] = { table in
-            table.filter { $0.key.lowercased() == key }.flatMap(\.value)
+            table.filter { Self.appNamesClose($0.key, app) }.flatMap(\.value)
         }
         return pick(Self.defaultAskFirst) + pick(config?.askFirst ?? [:])
     }
 
-    /// Whether `app` may only be looked at (case-insensitive).
+    /// Whether `app` may only be looked at. A name close to a listed one
+    /// counts: launch_app opens Spotlight's top hit, so "Comdat" or "Comdata."
+    /// opens Comdata.
     public func isLookOnly(_ app: String) -> Bool {
-        let key = app.trimmingCharacters(in: .whitespaces).lowercased()
-        return (config?.lookOnlyApps ?? []).contains { $0.trimmingCharacters(in: .whitespaces).lowercased() == key }
+        (config?.lookOnlyApps ?? []).contains { Self.appNamesClose($0, app) }
+    }
+
+    /// Whether two app names could open the same app from Spotlight: the same
+    /// `AppNameKey`, one holding the other (three letters or more), or at most
+    /// two letters apart. Erring toward "close" only adds a rule, never drops one.
+    public static func appNamesClose(_ first: String, _ second: String) -> Bool {
+        let a = AppNameKey.key(first), b = AppNameKey.key(second)
+        guard !a.isEmpty, !b.isEmpty else { return false }
+        if a == b { return true }
+        if min(a.count, b.count) >= 3, a.contains(b) || b.contains(a) { return true }
+        return min(a.count, b.count) >= 4 && editDistance(Array(a), Array(b)) <= 2
+    }
+
+    /// Levenshtein distance between two letter arrays.
+    static func editDistance(_ a: [Character], _ b: [Character]) -> Int {
+        var row = Array(0...b.count)
+        for (i, x) in a.enumerated() {
+            var previous = row[0]
+            row[0] = i + 1
+            for (j, y) in b.enumerated() {
+                let kept = row[j + 1]
+                row[j + 1] = x == y ? previous : 1 + min(previous, row[j], row[j + 1])
+                previous = kept
+            }
+        }
+        return row[b.count]
     }
 
     /// Whether any app is look-only, so the front app must be known before input.

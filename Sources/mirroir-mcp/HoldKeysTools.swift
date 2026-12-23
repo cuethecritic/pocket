@@ -55,6 +55,10 @@ extension MirroirMCP {
                     pressesReturn: holdsReturn, bridge: ctx.bridge, describer: ctx.ocrDescriber, policy: policy) {
                     return .error(refusal)
                 }
+                if let drag = request.drag, let refusal = BlockedAppTapGuard.strokeRefusal(
+                    from: CGPoint(x: drag.fromX, y: drag.fromY), ctx: ctx, policy: policy) {
+                    return .error(refusal)
+                }
                 if let error = ctx.input.holdKeys(request) {
                     return .error(error)
                 }
