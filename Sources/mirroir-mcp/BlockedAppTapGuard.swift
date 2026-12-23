@@ -193,9 +193,10 @@ enum BlockedAppTapGuard {
     ) -> (app: String, reason: String)? {
         guard policy.restrictsApps else { return nil }
         let names = returnCandidates(in: elements, windowHeight: windowHeight)
-        // Pocket m1: a query whose top result cannot be read clears nothing.
-        if names.isEmpty, SpotlightDetector.isSpotlightVisible(elements: elements),
-           SpotlightDetector.holdsQuery(elements: elements) {
+        // Pocket m1: a top result that cannot be read clears nothing. iOS 27 can
+        // show it with no heading, so any Spotlight with no name read counts;
+        // Return on an empty Spotlight does nothing, so refusing it costs nothing.
+        if names.isEmpty, SpotlightDetector.isSpotlightVisible(elements: elements) {
             return ("Spotlight's top result", "It could not be read, so it cannot be checked against blockedApps.")
         }
         for name in names {

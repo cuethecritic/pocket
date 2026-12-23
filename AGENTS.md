@@ -12,8 +12,8 @@ and the website (`website/`). See [README.md](README.md) and [CONTRIBUTING.md](C
 - `Tests/` — XCTest and swift-testing suites, run by `scripts/unit-tests.sh`.
 - `crates/` — the Cargo workspace members (`crates/mirroir-run/`, which replays scenarios on Linux
   CI); the workspace manifest, `Cargo.lock` and the Rust toolchain files sit at the repo root.
-- `.asyncio/` — git submodule of the public `Async-IO/build-config`: the shared hooks, the
-  validation and the limitation-register gates (`.asyncio/vendor/llm-registre`).
+- `.asyncio/` — upstream's hooks and gates (`Async-IO/build-config`). Pocket does not check it
+  out or run it; its CI is `.github/workflows/pocket-build.yml`.
 
 This is **Pocket**, Cue Freeman's fork of mirroir-mcp (repo cuethecritic/pocket). Pocket's own
 rules, decisions and order of work are in [docs/POCKET-BIBLE.md](docs/POCKET-BIBLE.md); read it
@@ -84,7 +84,9 @@ After modifying any Swift source files, the running MCP server still uses the **
 
 ## Sibling Repositories
 
-This project has companion repos on the same machine. Reference them when needed:
+Upstream keeps companion repos beside its checkout. Pocket reads none of them from the working
+directory: skills and patterns come from `~/.mirroir-mcp` or `$MIRROIR_SKILLS` only (Pocket M2),
+and CI pins the skills repo to a commit. For reference:
 
 | Repo | Local Path | Purpose |
 |------|-----------|---------|
@@ -96,7 +98,7 @@ A compiled skill is a `.compiled.json` written next to its source (`check-about.
 ## Setup After Clone
 
 ```bash
-git submodule update --init --recursive   # .asyncio: upstream's hooks and validation (optional for Pocket)
+# Pocket runs no upstream hooks: build and test with swift build and scripts/unit-tests.sh.
 ```
 
 The shared hooks in `.asyncio/hooks/` check every commit (conventional format, license and

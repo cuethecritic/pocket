@@ -75,8 +75,11 @@ enum DebugLog {
     /// and those of servers still running, are kept.
     static func start() {
         let dir = PermissionPolicy.globalConfigDir
-        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(
+            atPath: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         rotateIfLarger(than: EnvConfig.debugLogMaxBytes, path: logPath, rotatedPath: rotatedLogPath)
+        // A rotated log keeps its mode; one written before logs were 0600 is narrowed here.
+        chmod(rotatedLogPath, S_IRUSR | S_IWUSR)
         let mode = enabled ? "verbose" : "startup lines only"
         appendToFile("\n--- pid \(getpid()) started \(timestamp) (\(mode)) ---\n", path: logPath)
     }

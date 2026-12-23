@@ -229,7 +229,8 @@ enum InlineStepRunner {
     ) -> StepResult? {
         let refusal: String?
         switch step {
-        case .tap(let text), .longPress(let text, _):
+        // A drag presses where it starts: from and to on one label is a tap.
+        case .tap(let text), .longPress(let text, _), .drag(let text, _):
             refusal = BlockedAppTapGuard.refusal(
                 target: .label(text), bridge: executor.bridge, describer: executor.describer, policy: policy)
         case .pressKey(let key, _):
