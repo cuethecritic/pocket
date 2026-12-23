@@ -75,6 +75,10 @@ After an attack pass: fixed the project-folder skills, APP.md, agent profiles an
 - After an attack pass: a `run_steps` drag step is checked where it starts (from and to on one label is a tap); the Spotlight check counts any Spotlight with no readable name, not just one with a heading; the rotated log and the settings folder are narrowed (0600, 0700); the actions in setup-playwright are pinned; AGENTS.md no longer presents upstream's hooks or sibling repos as active. Known limits, not fixed: the App Switcher, Control Center, Today View and widgets can still open an app with no name check; the Shortcuts check needs launch_app to name Shortcuts in English; the App Launchers phrases were not yet read on Cue's phone (check on install day); graphs/ and notes/ in the settings folder keep default modes.
 - **m6.** Not built here: Claude's call, for Cue to overrule. About twenty places name `~/.mirroir-mcp`, so reading `~/.pocket` first belongs with the rename step, where every name changes at once. Until then the docs say `~/.mirroir-mcp`, and POCKET-CHANGES.md no longer names `~/.pocket`.
 
+### The rename (23 Dec 2026)
+
+Pocket's own name now shows where Cue sees it: the download's program is `pocket`, AI apps see the server as `pocket`, and settings live in `~/.pocket` (m6). A Mac with only `~/.mirroir-mcp` keeps using it, and exactly one folder is read. The Swift targets, module and source folder keep upstream's names on purpose: renaming them touches every file and test and would make every upstream fix a merge conflict.
+
 ## Order of work (needs Cue's yes before code)
 
 1. Add `scripts/unit-tests.sh` to pocket-build.yml so every push runs the tests on macOS. Nothing else can be proven without it.
@@ -100,7 +104,7 @@ Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for 
 2. Pair the iPhone in the iPhone Mirroring app. Mirroring links the phone to one Mac at a time, so Pocket runs on whichever Mac it's paired with. Unpair the old Mac if it stays in use.
 3. Install Pocket from this repo's Apple Silicon build.
 4. Grant Screen Recording and Accessibility again. macOS ties these to each Mac and never carries them over. `mirroir doctor` names the app that needs each one. On macOS 27 the Accessibility pane is renamed (see docs/install.md).
-5. Copy the settings folder from the old Mac: `~/.mirroir-mcp` (it becomes `~/.pocket` only with the rename step). It holds permissions.json and settings.json (look-only and blocked apps, never-tap words). Don't copy `debug.log` (it can hold screen text), `paused.json`, or `serve-token` and `tls/` (remote mode stays off; make new ones if it's ever turned on).
+5. Copy the settings folder from the old Mac: `~/.pocket` (or `~/.mirroir-mcp` on a Mac set up before the rename). It holds permissions.json and settings.json (look-only and blocked apps, never-tap words). Don't copy `debug.log` (it can hold screen text), `paused.json`, or `serve-token` and `tls/` (remote mode stays off; make new ones if it's ever turned on).
 6. Open Motive through Pocket and check the look-only and blocked app names still match the phone.
 7. Run `mirroir doctor` and one screen read. Both should pass before Pocket touches the log.
 8. Add a change log line here with the date and the new Mac.
@@ -109,6 +113,7 @@ Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for 
 
 | Date | What changed | By |
 | --- | --- | --- |
+| 23 Dec 2026 | Rename on branch pocket-rename (Cue: "yes"): `pocket` program, server name and `~/.pocket` (m6 done). | Claude |
 | 23 Dec 2026 | Minor fixes shipped to main (Cue: "yes"). | Cue, with Claude |
 | 23 Dec 2026 | Minor fixes green in CI (run 51378267019): XCTest 4,806 of 4,806, swift-testing 371 of 371. Attack-pass fixes in. Waiting on Cue's ship. | Claude |
 | 23 Dec 2026 | Minor fixes m1 to m5 built on branch pocket-minors (Cue: "go"); m6 moved to the rename step. | Claude |

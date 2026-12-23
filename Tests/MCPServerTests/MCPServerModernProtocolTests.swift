@@ -70,7 +70,7 @@ extension MCPServerRoutingTests {
               case .object(let info)? = meta["io.modelcontextprotocol/serverInfo"] else {
             return XCTFail("Expected _meta serverInfo")
         }
-        XCTAssertEqual(info["name"], .string("mirroir-mcp"))
+        XCTAssertEqual(info["name"], .string("pocket"))
         XCTAssertNotNil(info["version"], "Implementation requires name and version")
         XCTAssertNil(result["serverInfo"], "identity belongs in _meta, not top level")
         // Cacheable per the spec: both directives are required, not optional.
@@ -101,7 +101,7 @@ extension MCPServerRoutingTests {
                   case .object(let info)? = meta["io.modelcontextprotocol/serverInfo"] else {
                 return XCTFail("\(method): expected _meta serverInfo")
             }
-            XCTAssertEqual(info["name"], .string("mirroir-mcp"), "\(method): server name")
+            XCTAssertEqual(info["name"], .string("pocket"), "\(method): server name")
             XCTAssertNotNil(info["version"], "\(method): server version")
         }
     }

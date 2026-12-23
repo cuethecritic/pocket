@@ -156,8 +156,7 @@ enum GraphPersistence {
 
     /// Base directory for persisted graphs.
     static let graphsDirectory: URL = {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        return home.appendingPathComponent(".mirroir-mcp/graphs")
+        return URL(fileURLWithPath: PermissionPolicy.globalConfigDir).appendingPathComponent("graphs")
     }()
 
     /// Save a graph snapshot to disk.

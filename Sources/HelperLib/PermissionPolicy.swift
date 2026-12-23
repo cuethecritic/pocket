@@ -123,12 +123,27 @@ public struct PermissionPolicy: Sendable {
     /// `permissions.json` on every call, not from the `config` read at start.
     public let drivingSource: @Sendable () -> DrivingRules?
 
-    /// Base directory name for config files (both global and project-local).
+    /// Upstream's directory name for config files: the project-local folder,
+    /// and the home folder of an install made before Pocket's own name.
     public static let configDirName = ".mirroir-mcp"
 
-    /// Path to the global config directory.
+    /// Pocket's home settings folder name.
+    public static let pocketDirName = ".pocket"
+
+    /// Path to the home config directory: `~/.pocket` when it exists, else an
+    /// existing `~/.mirroir-mcp` (an install from before the rename), else
+    /// `~/.pocket`. Exactly one folder is read, so settings never mix.
     public static var globalConfigDir: String {
-        ("~/" + configDirName as NSString).expandingTildeInPath
+        let pocket = ("~/" + pocketDirName as NSString).expandingTildeInPath
+        let legacy = ("~/" + configDirName as NSString).expandingTildeInPath
+        var isDirectory: ObjCBool = false
+        if FileManager.default.fileExists(atPath: pocket, isDirectory: &isDirectory), isDirectory.boolValue {
+            return pocket
+        }
+        if FileManager.default.fileExists(atPath: legacy, isDirectory: &isDirectory), isDirectory.boolValue {
+            return legacy
+        }
+        return pocket
     }
 
     /// Path to the project-local config directory (relative to current working directory).
@@ -136,8 +151,10 @@ public struct PermissionPolicy: Sendable {
         FileManager.default.currentDirectoryPath + "/" + configDirName
     }
 
-    /// Display path for error messages (shows the global config path with tilde).
-    public static let configPath = "~/.mirroir-mcp/permissions.json"
+    /// Display path for error messages (shows the home config path with tilde).
+    public static var configPath: String {
+        "~/" + (globalConfigDir as NSString).lastPathComponent + "/permissions.json"
+    }
 
     /// Tools that are always visible and allowed (observation-only, no side effects).
     public static let readonlyTools: Set<String> = ToolTraits.tools { $0.readOnly }
