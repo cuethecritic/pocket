@@ -99,6 +99,7 @@ Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for 
 
 | Date | What changed | By |
 | --- | --- | --- |
+| 22 Dec 2026 | M1 to M4 green in CI (run 51258394731, Intel runner): XCTest 4,802 of 4,802, swift-testing 371 of 371. Attack-pass fixes in. Waiting on Cue's ship. | Claude |
 | 22 Dec 2026 | M1 to M4 built on branch pocket-majors (Cue: "yes"), with tests; how and their limits are under "How M1 to M4 were built". | Claude |
 | 22 Dec 2026 | Blockers shipped to main (Cue: "yes"). | Cue, with Claude |
 | 22 Dec 2026 | Blockers green in CI (run 51219574293, Intel runner): XCTest 4,789 of 4,789, swift-testing 371 of 371, none skipped. The attack pass's fixes are in. Waiting on Cue's ship. | Claude |
