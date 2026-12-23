@@ -47,6 +47,9 @@ jobs:
           git -C ../mirroir-skills checkout --quiet "$SKILLS_COMMIT"
           mkdir -p .mirroir-mcp
           ln -s "$(cd ../mirroir-skills && pwd)" .mirroir-mcp/skills
+          # Pocket reads no project folder's skills, so the loaders find the pinned checkout through
+          # MIRROIR_SKILLS; the link above is for the tests that read the checkout as files.
+          echo "MIRROIR_SKILLS=$(cd ../mirroir-skills && pwd)" >> "$GITHUB_ENV"
 
       # The end-to-end certificate test (ACMEPebbleIssuanceTests) needs the Pebble test authority. The
       # script fetches the pinned release, checks its SHA-256 and maps the test hostname to ::1.

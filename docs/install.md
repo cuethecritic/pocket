@@ -1,5 +1,7 @@
 # Install
 
+> **Pocket:** the installs below are upstream mirroir-mcp's and install upstream, not Pocket. For Pocket follow [Installing Pocket](install-pocket.md).
+
 Every way to install mirroir-mcp, the per-client setup, and how to update or remove it. An agent setting it up should follow [Onboarding](onboarding.md).
 
 ## Requirements

@@ -17,6 +17,7 @@
 // ABOUTME: Verifies built-in catalog loading, disk override behavior, and search path ordering.
 
 import XCTest
+import HelperLib
 @testable import mirroir_mcp
 
 final class ComponentLoaderTests: XCTestCase {
@@ -124,6 +125,14 @@ final class ComponentLoaderTests: XCTestCase {
             "components/ios and components/custom are not pattern folders")
         XCTAssertFalse(RecipeLoader.searchPaths().contains { $0.hasSuffix("/recipes/ios") })
         XCTAssertTrue(AppDescriptionLoader.searchPaths().allSatisfy { $0.hasSuffix("/patterns/apps") })
+    }
+
+    /// Pocket M2: a project folder's components and recipes are never read.
+    func testNoPatternFolderIsReadFromTheProjectFolder() {
+        let project = FileManager.default.currentDirectoryPath + "/" + PermissionPolicy.configDirName
+        XCTAssertFalse(ComponentLoader.searchPaths().contains { $0.path.hasPrefix(project + "/") })
+        XCTAssertFalse(RecipeLoader.searchPaths().contains { $0.hasPrefix(project + "/") })
+        XCTAssertFalse(AppDescriptionLoader.searchPaths().contains { $0.hasPrefix(project + "/") })
     }
 
     func testSearchPathsIncludeHomePatternsElements() {

@@ -1,6 +1,6 @@
 # Configuration
 
-All settings live in `settings.json` — project-local (`.mirroir-mcp/settings.json`) or global (`~/.mirroir-mcp/settings.json`). Project-local settings override global ones.
+All settings live in `~/.mirroir-mcp/settings.json`. Pocket never reads a `settings.json` (or `targets.json`) in the folder it starts from: a downloaded project must not change what Pocket drives or how.
 
 ```json
 {
@@ -13,9 +13,9 @@ All settings live in `settings.json` — project-local (`.mirroir-mcp/settings.j
 }
 ```
 
-Every setting has a corresponding environment variable (e.g. `MIRROIR_SCREEN_DESCRIBER_MODE`, `MIRROIR_KEYSTROKE_DELAY_US`). Resolution order: project-local `settings.json` → global `settings.json` → environment variable → built-in default.
+Every setting has a corresponding environment variable (e.g. `MIRROIR_SCREEN_DESCRIBER_MODE`, `MIRROIR_KEYSTROKE_DELAY_US`). Resolution order: `~/.mirroir-mcp/settings.json` → environment variable → built-in default.
 
-`MIRROIR_SETTINGS_FILE` names a single settings file to load instead of the project-local and global ones. A path where no file exists loads no settings at all, which is how the unit tests keep a developer's settings out.
+`MIRROIR_SETTINGS_FILE` names a single settings file to load instead of the home one. A path where no file exists loads no settings at all, which is how the unit tests keep a developer's settings out.
 
 Env-var names are derived from the camelCase key by inserting `_` before every uppercase letter and screaming-snake-casing the result. This means adjacent capitals in an acronym are each split: `openAITimeoutSeconds` → `MIRROIR_OPEN_A_I_TIMEOUT_SECONDS` and `defaultAIMaxTokens` → `MIRROIR_DEFAULT_A_I_MAX_TOKENS`. A handful of keys override this with a fixed env var (e.g. `keyboardLayout` → `IPHONE_KEYBOARD_LAYOUT`, `mirroringBundleID` → `MIRROIR_BUNDLE_ID`).
 
@@ -187,7 +187,7 @@ The AI system prompts are built into the binary. To replace one, drop a same-nam
 
 Prompt directories are searched in order, and the first non-empty file wins:
 
-1. `<cwd>/.mirroir-mcp/prompts/` (project-local)
+1. `<cwd>/.mirroir-mcp/prompts/` (project-local; Pocket never reads it)
 2. `~/.mirroir-mcp/prompts/` (global)
 3. The built-in prompt
 

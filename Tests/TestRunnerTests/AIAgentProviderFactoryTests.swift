@@ -232,20 +232,16 @@ extension AIAgentProviderTests {
 
     // MARK: - PermissionPolicy agentDirs and promptDirs
 
-    @Test("agentDirs returns local and global directories")
+    /// Pocket M2: a project folder's agent profiles could run a command or send
+    /// the API key elsewhere, so only the home folder's are read.
+    @Test("agentDirs is the home folder's only")
     func agentDirsReturnsDirectories() {
-        let dirs = PermissionPolicy.agentDirs
-        #expect(dirs.count == 2)
-        #expect(dirs[0].contains(".mirroir-mcp/agents"))
-        #expect(dirs[1].contains(".mirroir-mcp/agents"))
+        #expect(PermissionPolicy.agentDirs == [PermissionPolicy.globalConfigDir + "/agents"])
     }
 
-    @Test("promptDirs returns local and global directories")
+    @Test("promptDirs is the home folder's only")
     func promptDirsReturnsDirectories() {
-        let dirs = PermissionPolicy.promptDirs
-        #expect(dirs.count == 2)
-        #expect(dirs[0].contains(".mirroir-mcp/prompts"))
-        #expect(dirs[1].contains(".mirroir-mcp/prompts"))
+        #expect(PermissionPolicy.promptDirs == [PermissionPolicy.globalConfigDir + "/prompts"])
     }
 
     // MARK: - Prompt Loading

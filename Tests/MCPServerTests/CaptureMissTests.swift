@@ -202,8 +202,9 @@ final class InputGrantWarningTests: XCTestCase {
         let failed = check("Event posting", .failed)
         server.setInputGrants { [failed] }
 
-        XCTAssertEqual(texts(server, "tap"), ["ok", InputGrantCheck.warning([failed])!])
-        XCTAssertEqual(texts(server, "screenshot"), ["ok"])
+        // Every reply ends with the outside-data note (Pocket M4).
+        XCTAssertEqual(texts(server, "tap"), ["ok", InputGrantCheck.warning([failed])!, AgentInstruction.outsideData])
+        XCTAssertEqual(texts(server, "screenshot"), ["ok", AgentInstruction.outsideData])
     }
 
     private func texts(_ server: MCPServer, _ tool: String) -> [String] {

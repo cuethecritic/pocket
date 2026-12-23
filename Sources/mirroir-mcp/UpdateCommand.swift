@@ -73,8 +73,9 @@ enum InstallChannel: Equatable {
             return "Installed as an MCP bundle. Download the newest mirroir-mcp.mcpb from "
                 + "https://github.com/jfarcand/mirroir-mcp/releases/latest and open it."
         case .unknown:
-            return "The install channel could not be told from this binary's path. Reinstall with "
-                + "the method you used first (see https://github.com/jfarcand/mirroir-mcp#install)."
+            return "This is a Pocket binary, which updates by its newest build (see "
+                + "https://github.com/cuethecritic/pocket/blob/main/docs/install-pocket.md#updating). "
+                + "npx, Homebrew and the MCP bundle install upstream mirroir-mcp, not Pocket."
         }
     }
 }

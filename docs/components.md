@@ -1,5 +1,7 @@
 # Patterns & Skills
 
+> **Pocket:** folders under the project directory (`<cwd>/.mirroir-mcp/...`) and a `mirroir-skills` beside it are never read; only the home folder (`~/.mirroir-mcp/...`) and `$MIRROIR_SKILLS` are. The tables below are upstream's.
+
 mirroir uses a layered system of **patterns** (declarative — what things look like) and **skills** (imperative — what to do). Patterns teach the explorer to recognize UI structure; skills tell it how to execute flows.
 
 | Scale | What it describes | Location |

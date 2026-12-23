@@ -31,10 +31,8 @@ enum RecipeLoader {
     /// Search paths for screen pattern .recipe.md files, in resolution order.
     static func searchPaths() -> [String] {
         let checkouts = PermissionPolicy.skillsCheckouts
-        return [
-            PermissionPolicy.localConfigDir + "/recipes",
-            PermissionPolicy.globalConfigDir + "/recipes",
-        ]
+        // A project folder's recipes are never read (Pocket M2).
+        return [PermissionPolicy.globalConfigDir + "/recipes"]
             + checkouts.map { $0 + "/patterns/screens" }
     }
 

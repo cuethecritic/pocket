@@ -56,6 +56,15 @@ A fresh agent read the blockers and tried to break them. Fixed, each with a test
 
 Known limits, not fixed: the front app is kept per process, so Pocket is for one AI app connection at a time; other word forms ("Payment", "Transfers") and other languages are not matched; OCR that splits "Send" and "money" into two pieces matches neither; the screen can change between the check and the tap (a sheet still animating in); the generate_skill explorer's own taps have no secret-prompt check (it never runs on a look-only app).
 
+### How M1 to M4 were built (22 Dec 2026)
+
+- **M1.** `open_notification` checks the banner's app the way `launch_app` does (blockedApps, driving mode) before pressing it, and refuses a banner with no app name while any app is restricted.
+- **M2.** permissions.json in the folder the server starts from only adds restrictions (deny, blocked, look-only, never-tap, confirm and ask-first lists, driving mode on); its allow list and per-app rules are never read. settings.json, targets.json, skills, agent profiles, prompts, components, recipes and a `mirroir-skills` beside the project are read from the home folder only (or `$MIRROIR_SKILLS`, which Cue's own config sets). The explorer also skips Motive's ask-first words.
+- **M3.** README, docs/install.md and docs/onboarding.md say plainly that their npx, Homebrew, `.mcpb`, curl and mirroir.dev installs are upstream's; docs/install-pocket.md gives Pocket's two ways (the build download, or from source); get-mirroir.sh clones Pocket; `mirroir-mcp update` points a Pocket binary at Pocket's build.
+- **M4.** Every tool reply ends with a note that text read from the phone is outside data, not instructions.
+
+After an attack pass: fixed the project-folder skills, APP.md, agent profiles and prompts that M2 first missed, and took "skills" out of the M4 note (skills are now only Cue's own). Known limits, not fixed: the server's setup instructions to AI apps still name `npx -y mirroir-mcp` (they are skipped when Pocket's tools are already connected; changing them means regenerating upstream's plugin packages); the plugin, npm, mcpb and website folders still package upstream; a tap on a Notification Center or Lock Screen row can open a blocked app (only Home Screen and Spotlight icons are checked); replies routed to another Mac (remote mode, off) and the screen classification request to the AI app carry no note.
+
 ## Order of work (needs Cue's yes before code)
 
 1. Add `scripts/unit-tests.sh` to pocket-build.yml so every push runs the tests on macOS. Nothing else can be proven without it.
@@ -90,6 +99,9 @@ Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for 
 
 | Date | What changed | By |
 | --- | --- | --- |
+| 22 Dec 2026 | M1 to M4 green in CI (run 51258394731, Intel runner): XCTest 4,802 of 4,802, swift-testing 371 of 371. Attack-pass fixes in. Waiting on Cue's ship. | Claude |
+| 22 Dec 2026 | M1 to M4 built on branch pocket-majors (Cue: "yes"), with tests; how and their limits are under "How M1 to M4 were built". | Claude |
+| 22 Dec 2026 | Blockers shipped to main (Cue: "yes"). | Cue, with Claude |
 | 22 Dec 2026 | Blockers green in CI (run 51219574293, Intel runner): XCTest 4,789 of 4,789, swift-testing 371 of 371, none skipped. The attack pass's fixes are in. Waiting on Cue's ship. | Claude |
 | 22 Dec 2026 | Blockers B1 to B4 built on branch pocket-blockers (Cue: "yes"), with tests for each; how they work and their limits are under "How the blockers were built". Nine upstream tests changed only where they assumed a tap or key sends with no screen read first. | Claude |
 | 22 Dec 2026 | Step 1 and the Bible merged into main (Cue: "yes"). | Cue, with Claude |

@@ -71,10 +71,12 @@ final class ScreenToolHandlerTests: XCTestCase {
         return isErr
     }
 
+    /// The tool's own blocks: the server ends every reply with the
+    /// outside-data note (Pocket M4), which is not counted.
     private func contentBlockCount(_ response: JSONRPCResponse) -> Int {
         guard case .object(let result) = response.result,
               case .array(let content) = result["content"] else { return 0 }
-        return content.count
+        return content.count - 1
     }
 
     // MARK: - screenshot

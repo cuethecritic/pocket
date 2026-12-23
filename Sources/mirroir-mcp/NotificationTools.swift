@@ -41,6 +41,23 @@ enum IPhoneNotifications {
         return "- \(banner.app): \(heading)\(banner.body.isEmpty ? "" : " — \(banner.body)") [id: \(banner.id)]"
     }
 
+    /// Why pressing `banner` is refused: it opens its app, so the app must be
+    /// one launch_app would open (blockedApps, driving mode). A banner with no
+    /// app name cannot be checked while any app is restricted. A look-only app
+    /// opens, as launch_app opens it: nothing can be sent to it afterwards.
+    static func openRefusal(_ banner: NotificationBanner, policy: PermissionPolicy) -> String? {
+        let app = banner.app.trimmingCharacters(in: .whitespaces)
+        guard !app.isEmpty else {
+            return policy.restrictsApps
+                ? "The banner names no app, so it cannot be checked against blockedApps. Nothing was pressed."
+                : nil
+        }
+        if case .denied(let reason) = policy.checkAppLaunch(app) {
+            return "Opening this notification opens \(app). \(reason) Nothing was pressed."
+        }
+        return nil
+    }
+
     static func storeFailure(_ error: Error) -> String {
         "Could not read the iPhone's notification store (\(error)), so no banner can be told apart from "
             + "the Mac's own notifications and none is shown. The store is in the user's Library "
@@ -52,6 +69,7 @@ extension MirroirMCP {
 
     static func registerNotificationTools(
         server: MCPServer,
+        policy: PermissionPolicy,
         source: any NotificationBannerSource = LiveNotificationBannerSource(
             bundleID: EnvConfig.notificationCenterBundleID),
         store: @escaping @Sendable () throws -> [StoredIPhoneNotification] = {
@@ -119,6 +137,7 @@ extension MirroirMCP {
                 guard IPhoneNotifications.isIPhone(banner, stored: stored) else {
                     return .error("The banner \(id) is not one the iPhone delivered, so it was not pressed.")
                 }
+                if let refusal = IPhoneNotifications.openRefusal(banner, policy: policy) { return .error(refusal) }
                 switch source.press(id: id) {
                 case .some(true):
                     return .text("Opened the \(banner.app) notification: its banner was pressed, so iPhone "

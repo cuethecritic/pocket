@@ -153,7 +153,8 @@ final class RepeatedSequenceAdvisorTests: XCTestCase {
                                      params: .object(["name": .string(tool), "arguments": .object(args)]))
         guard case .object(let result)? = server.handleRequest(request)?.result,
               case .array(let content)? = result["content"] else { return [] }
-        return content
+        // The tool's own blocks: every reply ends with the outside-data note (Pocket M4).
+        return Array(content.dropLast())
     }
 
     func testTheOfferArrivesAsAnExtraBlockInTheReply() {

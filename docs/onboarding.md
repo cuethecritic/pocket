@@ -1,5 +1,7 @@
 # Onboarding: for the agent setting up mirroir
 
+> **Pocket:** the installs below are upstream mirroir-mcp's and install upstream, not Pocket. For Pocket follow [Installing Pocket](install-pocket.md).
+
 This page is written for you, the coding agent a user asked to set up mirroir. Follow it in order. The user's hands are needed for exactly three things: approving macOS permissions, connecting iPhone Mirroring, and answering at most two questions. Do everything else yourself, and end with proof that you can read their iPhone. A first errand on the phone is offered after that, and only runs if the user says yes.
 
 ## Rules

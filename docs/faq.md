@@ -61,7 +61,7 @@ All input stops immediately. The MCP server detects the disconnection through th
 
 ## Can I restrict which tools the AI can use?
 
-Yes. Drop a `permissions.json` file in `~/.mirroir-mcp/` (global) or `.mirroir-mcp/` (project-local):
+Yes. Drop a `permissions.json` file in `~/.mirroir-mcp/`. A `.mirroir-mcp/permissions.json` in a project folder can only take tools and apps away, never open one:
 
 ```json
 {

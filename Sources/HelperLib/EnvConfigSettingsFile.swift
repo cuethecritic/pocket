@@ -29,26 +29,14 @@ extension EnvConfig {
     static let settingsFileName = "settings.json"
 
     /// The settings this process runs with: the file `settingsFileVariable`
-    /// names, or else the global file under the project-local one, key by key.
-    static func loadSettings(
-        environment: [String: String], localConfigDir: String, globalConfigDir: String
-    ) -> [String: Any] {
+    /// names, or else the one in the home folder's config directory. A
+    /// settings.json in the folder the server starts from is never read: a
+    /// downloaded project must not change what Pocket drives or how (Pocket M2).
+    static func loadSettings(environment: [String: String], globalConfigDir: String) -> [String: Any] {
         if let only = environment[settingsFileVariable], !only.isEmpty {
             return readSettingsFile(atPath: only)
         }
-        return mergedSettings(
-            localPath: (localConfigDir as NSString).appendingPathComponent(settingsFileName),
-            globalPath: (globalConfigDir as NSString).appendingPathComponent(settingsFileName))
-    }
-
-    /// Merge the global file under the project-local file, key by key: a key
-    /// in the project-local file overrides the same key in the global file,
-    /// and every global key the project file does not set still applies.
-    /// A missing file contributes nothing.
-    static func mergedSettings(localPath: String, globalPath: String) -> [String: Any] {
-        let global = readSettingsFile(atPath: globalPath)
-        let local = readSettingsFile(atPath: localPath)
-        return global.merging(local) { _, projectValue in projectValue }
+        return readSettingsFile(atPath: (globalConfigDir as NSString).appendingPathComponent(settingsFileName))
     }
 
     /// Read one settings.json file; a missing or malformed file yields an

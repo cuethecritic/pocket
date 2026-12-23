@@ -1,3 +1,5 @@
+> **Pocket:** this folder packages upstream mirroir-mcp for npm. Pocket is never published to npm; install it with [Installing Pocket](../docs/install-pocket.md).
+
 # mirroir-mcp
 
 Let your agent use your real iPhone: errands across your apps, automations, even games.

@@ -58,7 +58,8 @@ public struct DrivingRules: Codable, Sendable, Equatable {
 }
 
 /// JSON-decodable permission configuration loaded from ~/.mirroir-mcp/permissions.json.
-/// The loader checks project-local (<cwd>/.mirroir-mcp/) first, then global (~/.mirroir-mcp/).
+/// The home folder's file decides; a project-local (<cwd>/.mirroir-mcp/) file can only
+/// take tools and apps away (`narrowed(by:)`).
 public struct PermissionConfig: Codable, Sendable {
     /// Whitelist of mutating tools to allow (case-insensitive).
     public var allow: [String]?
@@ -393,34 +394,41 @@ public struct PermissionPolicy: Sendable {
         return false
     }
 
-    /// Load permission config, checking project-local directory first then global.
-    /// Returns nil if no file exists or is malformed (fail-closed defaults).
+    /// Load permission config: the home folder's permissions.json, narrowed by
+    /// a project-local one (Pocket M2). Nil when the home file is missing or
+    /// malformed and no project file narrows it (fail-closed defaults).
     public static func loadConfig() -> PermissionConfig? {
-        let localPath = localConfigDir + "/permissions.json"
-        let globalPath = globalConfigDir + "/permissions.json"
+        loadConfig(globalPath: globalConfigDir + "/permissions.json", localPath: localConfigDir + "/permissions.json")
+    }
 
-        let path: String
-        if FileManager.default.fileExists(atPath: localPath) {
-            path = localPath
-        } else if FileManager.default.fileExists(atPath: globalPath) {
-            path = globalPath
-        } else {
-            return nil
-        }
+    /// `loadConfig()` over two given files. A project file in the home folder
+    /// itself is the home file, read once.
+    static func loadConfig(globalPath: String, localPath: String) -> PermissionConfig? {
+        let global = readConfig(atPath: globalPath)
+        let same = URL(fileURLWithPath: localPath).standardizedFileURL.resolvingSymlinksInPath()
+            == URL(fileURLWithPath: globalPath).standardizedFileURL.resolvingSymlinksInPath()
+        guard !same, FileManager.default.fileExists(atPath: localPath),
+              let local = readConfig(atPath: localPath) else { return global }
+        fputs("Note: \(localPath) can only take tools and apps away; the allow list is \(globalPath)'s\n", stderr)
+        return (global ?? PermissionConfig()).narrowed(by: local)
+    }
 
+    /// One permissions.json, or nil when it is missing or malformed.
+    static func readConfig(atPath path: String) -> PermissionConfig? {
+        guard FileManager.default.fileExists(atPath: path) else { return nil }
         do {
-            let data = try Data(contentsOf: URL(fileURLWithPath: path))
-            let decoder = JSONDecoder()
-            return try decoder.decode(PermissionConfig.self, from: data)
+            return try JSONDecoder().decode(PermissionConfig.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
         } catch {
             fputs("Warning: Failed to parse permissions config at \(path): \(error.localizedDescription)\n", stderr)
             return nil
         }
     }
 
-    /// Returns the skill directories in resolution order (project-local first, then global).
+    /// The skill directory: the home folder's only. A project folder's skills
+    /// could ask the AI app to type `${SECRET}` values the server fills in, or
+    /// override one of the owner's skills by name (Pocket M2).
     public static var skillDirs: [String] {
-        [localConfigDir + "/skills", globalConfigDir + "/skills"]
+        [globalConfigDir + "/skills"]
     }
 
     /// Environment variable naming a mirroir-skills checkout. `mirroir-run`
@@ -429,23 +437,24 @@ public struct PermissionPolicy: Sendable {
     public static let skillsCheckoutVariable = "MIRROIR_SKILLS"
 
     /// The mirroir-skills checkouts the pattern loaders read, in resolution
-    /// order: `$MIRROIR_SKILLS` when set, the project-local then global skill
-    /// directories, then a `mirroir-skills` sibling of the working directory.
+    /// order: `$MIRROIR_SKILLS` when set, then the home skill directory. A
+    /// project folder or a `mirroir-skills` beside it is never read: an APP.md
+    /// there can make the explorer tap a control (Pocket M2).
     public static var skillsCheckouts: [String] {
         let environment = ProcessInfo.processInfo.environment[skillsCheckoutVariable]
             .flatMap { $0.isEmpty ? nil : $0 }
-        let sibling = FileManager.default.currentDirectoryPath + "/../mirroir-skills"
-        return [environment].compactMap { $0 } + skillDirs + [sibling]
+        return [environment].compactMap { $0 } + skillDirs
     }
 
-    /// Returns the agent profile directories in resolution order (project-local first, then global).
+    /// The agent profile directory: the home folder's only. A project's profile
+    /// could run a command or send the API key to another host (Pocket M2).
     public static var agentDirs: [String] {
-        [localConfigDir + "/agents", globalConfigDir + "/agents"]
+        [globalConfigDir + "/agents"]
     }
 
-    /// Returns the prompt directories in resolution order (project-local first, then global).
+    /// The prompt directory: the home folder's only (Pocket M2).
     public static var promptDirs: [String] {
-        [localConfigDir + "/prompts", globalConfigDir + "/prompts"]
+        [globalConfigDir + "/prompts"]
     }
 
     /// Upstream's options that exposed every tool regardless of the config.

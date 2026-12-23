@@ -13,8 +13,8 @@
  * License for the specific language governing permissions and limitations under
  * the License.
  */
-// ABOUTME: Tests that project-local and global settings.json merge key by key.
-// ABOUTME: A project file must not hide global keys it does not set (e.g. keyboardLayout).
+// ABOUTME: Tests that only the home folder's settings.json is read (Pocket M2), or the file MIRROIR_SETTINGS_FILE names.
+// ABOUTME: A project folder's settings.json would let a downloaded project change what Pocket drives, so it is ignored.
 
 import XCTest
 @testable import HelperLib
@@ -39,43 +39,6 @@ final class EnvConfigSettingsMergeTests: XCTestCase {
         return url.path
     }
 
-    func testGlobalKeyAbsentFromProjectFileStillApplies() throws {
-        let global = try write(#"{"keyboardLayout": "Canadian-CSA", "agent": "global-agent"}"#, named: "global.json")
-        let local = try write(#"{"agent": "embacle", "screenDescriberMode": "ocr"}"#, named: "local.json")
-
-        let merged = EnvConfig.mergedSettings(localPath: local, globalPath: global)
-
-        XCTAssertEqual(merged["keyboardLayout"] as? String, "Canadian-CSA")
-        XCTAssertEqual(merged["screenDescriberMode"] as? String, "ocr")
-    }
-
-    func testProjectKeyOverridesGlobalKey() throws {
-        let global = try write(#"{"agent": "global-agent"}"#, named: "global.json")
-        let local = try write(#"{"agent": "embacle"}"#, named: "local.json")
-
-        let merged = EnvConfig.mergedSettings(localPath: local, globalPath: global)
-
-        XCTAssertEqual(merged["agent"] as? String, "embacle")
-    }
-
-    func testMissingFilesContributeNothing() throws {
-        let global = try write(#"{"keyboardLayout": "Canadian-CSA"}"#, named: "global.json")
-        let missing = directory.appendingPathComponent("absent.json").path
-
-        XCTAssertEqual(EnvConfig.mergedSettings(localPath: missing, globalPath: global)["keyboardLayout"] as? String,
-                       "Canadian-CSA")
-        XCTAssertTrue(EnvConfig.mergedSettings(localPath: missing, globalPath: missing).isEmpty)
-    }
-
-    func testMalformedProjectFileKeepsGlobalKeys() throws {
-        let global = try write(#"{"keyboardLayout": "Canadian-CSA"}"#, named: "global.json")
-        let local = try write("[1, 2, 3]", named: "local.json")
-
-        let merged = EnvConfig.mergedSettings(localPath: local, globalPath: global)
-
-        XCTAssertEqual(merged["keyboardLayout"] as? String, "Canadian-CSA")
-    }
-
     /// Write `json` as the settings.json of a new config directory, and return the directory.
     private func configDir(_ name: String, settings json: String) throws -> String {
         let dir = directory.appendingPathComponent(name)
@@ -85,48 +48,52 @@ final class EnvConfigSettingsMergeTests: XCTestCase {
         return dir.path
     }
 
-    func testWithoutTheVariableLocalOverridesGlobal() throws {
+    func testTheHomeFoldersSettingsAreRead() throws {
         let global = try configDir("global", settings: #"{"agent": "global-agent", "keyboardLayout": "German"}"#)
-        let local = try configDir("local", settings: #"{"agent": "embacle"}"#)
-
-        let loaded = EnvConfig.loadSettings(environment: [:], localConfigDir: local, globalConfigDir: global)
-
-        XCTAssertEqual(loaded["agent"] as? String, "embacle")
+        let loaded = EnvConfig.loadSettings(environment: [:], globalConfigDir: global)
+        XCTAssertEqual(loaded["agent"] as? String, "global-agent")
         XCTAssertEqual(loaded["keyboardLayout"] as? String, "German")
     }
 
-    func testSettingsFileVariableReplacesBothFiles() throws {
+    /// Pocket M2: the folder the server starts from has no say. The loader is
+    /// not even given it, and the process's own settings come from the home folder.
+    func testAProjectFoldersSettingsFileIsNeverRead() throws {
         let global = try configDir("global", settings: #"{"keyboardLayout": "German"}"#)
-        let local = try configDir("local", settings: #"{"agent": "embacle"}"#)
+        _ = try configDir("project/.mirroir-mcp", settings: #"{"mirroringBundleID": "com.example.other"}"#)
+        let loaded = EnvConfig.loadSettings(environment: [:], globalConfigDir: global)
+        XCTAssertEqual(loaded.keys.sorted(), ["keyboardLayout"])
+    }
+
+    func testAMissingHomeFileLoadsNothing() {
+        let absent = directory.appendingPathComponent("absent").path
+        XCTAssertTrue(EnvConfig.loadSettings(environment: [:], globalConfigDir: absent).isEmpty)
+    }
+
+    func testSettingsFileVariableReplacesTheHomeFile() throws {
+        let global = try configDir("global", settings: #"{"keyboardLayout": "German"}"#)
         let only = try write(#"{"screenDescriberMode": "ocr"}"#, named: "only.json")
-
-        let loaded = EnvConfig.loadSettings(
-            environment: [EnvConfig.settingsFileVariable: only],
-            localConfigDir: local, globalConfigDir: global)
-
+        let loaded = EnvConfig.loadSettings(environment: [EnvConfig.settingsFileVariable: only],
+                                            globalConfigDir: global)
         XCTAssertEqual(loaded.keys.sorted(), ["screenDescriberMode"])
     }
 
     func testSettingsFileVariableNamingAMissingFileLoadsNothing() throws {
         let global = try configDir("global", settings: #"{"keyboardLayout": "German"}"#)
-        let local = try configDir("local", settings: #"{"agent": "embacle"}"#)
         let absent = directory.appendingPathComponent("absent.json").path
-
-        let loaded = EnvConfig.loadSettings(
-            environment: [EnvConfig.settingsFileVariable: absent],
-            localConfigDir: local, globalConfigDir: global)
-
+        let loaded = EnvConfig.loadSettings(environment: [EnvConfig.settingsFileVariable: absent],
+                                            globalConfigDir: global)
         XCTAssertTrue(loaded.isEmpty)
     }
 
     func testEmptySettingsFileVariableIsIgnored() throws {
         let global = try configDir("global", settings: #"{"keyboardLayout": "German"}"#)
-        let local = try configDir("local", settings: #"{"agent": "embacle"}"#)
+        let loaded = EnvConfig.loadSettings(environment: [EnvConfig.settingsFileVariable: ""],
+                                            globalConfigDir: global)
+        XCTAssertEqual(loaded.keys.sorted(), ["keyboardLayout"])
+    }
 
-        let loaded = EnvConfig.loadSettings(
-            environment: [EnvConfig.settingsFileVariable: ""],
-            localConfigDir: local, globalConfigDir: global)
-
-        XCTAssertEqual(loaded.keys.sorted(), ["agent", "keyboardLayout"])
+    func testAMalformedHomeFileLoadsNothing() throws {
+        let global = try configDir("global", settings: "[1, 2, 3]")
+        XCTAssertTrue(EnvConfig.loadSettings(environment: [:], globalConfigDir: global).isEmpty)
     }
 }
