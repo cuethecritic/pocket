@@ -90,6 +90,7 @@ Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for 
 
 | Date | What changed | By |
 | --- | --- | --- |
+| 22 Dec 2026 | Blockers green in CI (run 51219574293, Intel runner): XCTest 4,789 of 4,789, swift-testing 371 of 371, none skipped. The attack pass's fixes are in. Waiting on Cue's ship. | Claude |
 | 22 Dec 2026 | Blockers B1 to B4 built on branch pocket-blockers (Cue: "yes"), with tests for each; how they work and their limits are under "How the blockers were built". Nine upstream tests changed only where they assumed a tap or key sends with no screen read first. | Claude |
 | 22 Dec 2026 | Step 1 and the Bible merged into main (Cue: "yes"). | Cue, with Claude |
 | 22 Dec 2026 | Added "Moving to a new Mac" (Cue plans to buy one). | Cue, with Claude |
