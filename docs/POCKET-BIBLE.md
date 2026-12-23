@@ -109,6 +109,7 @@ Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for 
 
 | Date | What changed | By |
 | --- | --- | --- |
+| 23 Dec 2026 | Minor fixes shipped to main (Cue: "yes"). | Cue, with Claude |
 | 23 Dec 2026 | Minor fixes green in CI (run 51378267019): XCTest 4,806 of 4,806, swift-testing 371 of 371. Attack-pass fixes in. Waiting on Cue's ship. | Claude |
 | 23 Dec 2026 | Minor fixes m1 to m5 built on branch pocket-minors (Cue: "go"); m6 moved to the rename step. | Claude |
 | 22 Dec 2026 | M1 to M4 shipped to main (Cue: "yes"). | Cue, with Claude |
