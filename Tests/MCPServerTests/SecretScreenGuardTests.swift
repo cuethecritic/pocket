@@ -28,10 +28,13 @@ final class SecretScreenGuardTests: XCTestCase {
 
     /// The phone's passcode prompt: its title and the letters under the digits.
     private var passcodeKeypad: [TapPoint] {
-        [el("Enter iPhone Passcode", 200, 160)]
-            + ["1", "2", "ABC", "3", "DEF", "4", "GHI", "5", "JKL", "6", "MNO",
-               "7", "PQRS", "8", "TUV", "9", "WXYZ", "0", "Emergency", "Cancel"]
-                .enumerated().map { el($0.element, Double(80 + ($0.offset % 3) * 120), Double(300 + $0.offset * 20)) }
+        let keys: [String] = ["1", "2", "ABC", "3", "DEF", "4", "GHI", "5", "JKL", "6", "MNO",
+                              "7", "PQRS", "8", "TUV", "9", "WXYZ", "0", "Emergency", "Cancel"]
+        var screen: [TapPoint] = [el("Enter iPhone Passcode", 200, 160)]
+        for (offset, key) in keys.enumerated() {
+            screen.append(el(key, Double(80 + (offset % 3) * 120), Double(300 + offset * 20)))
+        }
+        return screen
     }
 
     /// Each prompt as OCR reads it: Apple Account, App Store, a bank PIN, a sign-in code.
@@ -147,8 +150,12 @@ final class SecretScreenGuardTests: XCTestCase {
 
     /// An app's own PIN pad has digits and no letters.
     func testADigitOnlyPinPadUnderAPromptIsAPasscodeKeypad() {
-        let pad = [el("Enter your PIN", 200, 150)]
-            + (0...9).map { el(String($0), Double(80 + ($0 % 3) * 120), Double(300 + $0 * 40)) }
+        var pad: [TapPoint] = [el("Enter your PIN", 200, 150)]
+        for digit in 0...9 {
+            let x = Double(80 + (digit % 3) * 120)
+            let y = Double(300 + digit * 40)
+            pad.append(el(String(digit), x, y))
+        }
         XCTAssertTrue(SecretScreenGuard.showsPasscodeKeypad(pad))
         let result = call(server(pad), "tap", ["x": .number(80), "y": .number(300)])
         XCTAssertTrue(result.isError, result.text)
@@ -158,8 +165,11 @@ final class SecretScreenGuardTests: XCTestCase {
     /// Motive's log grid prints its hours as single digits: that is no PIN pad,
     /// so typing a remark there still goes through.
     func testAnHourGridIsNoSecretScreen() {
-        let grid = ["M", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "N", "Add Remark"]
-            .enumerated().map { el($0.element, Double(20 + $0.offset * 25), 400) }
+        let ticks: [String] = ["M", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "N", "Add Remark"]
+        var grid: [TapPoint] = []
+        for (offset, text) in ticks.enumerated() {
+            grid.append(el(text, Double(20 + offset * 25), 400))
+        }
         XCTAssertFalse(SecretScreenGuard.showsSecretEntry(grid))
         XCTAssertFalse(SecretScreenGuard.showsPasscodeKeypad(grid))
         let typed = call(server(grid), "type_text", ["text": .string("Fuel")])
