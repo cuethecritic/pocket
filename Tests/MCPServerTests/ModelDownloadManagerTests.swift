@@ -28,7 +28,7 @@ struct ModelDownloadManagerTests {
     @Test("Models directory is under global config")
     func testModelsDirectoryPath() {
         let modelsDir = ModelDownloadManager.modelsDirectory
-        #expect(modelsDir.contains(".mirroir-mcp/models"))
+        #expect(modelsDir == PermissionPolicy.globalConfigDir + "/models")
     }
 
     @Test("Resolve with non-existent explicit path returns nil")

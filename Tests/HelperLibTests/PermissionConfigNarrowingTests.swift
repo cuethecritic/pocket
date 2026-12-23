@@ -114,4 +114,18 @@ final class PermissionConfigNarrowingTests: XCTestCase {
         }
         XCTAssertFalse(PermissionPolicy.skillsCheckouts.contains { $0.hasSuffix("/../mirroir-skills") })
     }
+
+    /// Pocket m6: settings live in ~/.pocket; a Mac set up before the rename
+    /// keeps its ~/.mirroir-mcp; exactly one folder is read.
+    func testTheHomeFolderIsPocketsOrAnExistingLegacyOne() throws {
+        let home = directory.appendingPathComponent("home").path
+        let pocket = (home as NSString).appendingPathComponent(PermissionPolicy.pocketDirName)
+        let legacy = (home as NSString).appendingPathComponent(PermissionPolicy.configDirName)
+        try FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: true)
+        XCTAssertEqual(PermissionPolicy.homeConfigDir(home: home), pocket, "a new install uses ~/.pocket")
+        try FileManager.default.createDirectory(atPath: legacy, withIntermediateDirectories: true)
+        XCTAssertEqual(PermissionPolicy.homeConfigDir(home: home), legacy, "an old install keeps ~/.mirroir-mcp")
+        try FileManager.default.createDirectory(atPath: pocket, withIntermediateDirectories: true)
+        XCTAssertEqual(PermissionPolicy.homeConfigDir(home: home), pocket, "~/.pocket wins once it exists")
+    }
 }

@@ -95,7 +95,8 @@ jobs:
         run: |
           BIN_DIR="$(swift build -c release --show-bin-path)"
           mkdir -p dist
-          cp "$BIN_DIR/mirroir-mcp" dist/
+          # Shipped under Pocket's own name: the AI app's config and the commands Cue types say `pocket`.
+          cp "$BIN_DIR/mirroir-mcp" dist/pocket
           cp LICENSE NOTICE dist/
           tar czf "pocket-darwin-${{ matrix.arch }}.tar.gz" -C dist .
           shasum -a 256 "pocket-darwin-${{ matrix.arch }}.tar.gz"

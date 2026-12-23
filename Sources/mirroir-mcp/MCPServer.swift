@@ -117,7 +117,7 @@ final class MCPServer: Sendable {
     /// Server identity, which the spec says to report on every modern result.
     /// `Implementation` requires both `name` and `version`.
     static let serverInfo: JSONValue = .object([
-        "name": .string("mirroir-mcp"),
+        "name": .string("pocket"),
         "version": .string(MirroirVersion.current),
     ])
 
@@ -341,7 +341,7 @@ final class MCPServer: Sendable {
                 "tools": .object([:]),
             ]),
             "serverInfo": .object([
-                "name": .string("mirroir-mcp"),
+                "name": .string("pocket"),
                 "version": .string(MirroirVersion.current),
             ]),
             "instructions": .string(OperatingManual.essentials),

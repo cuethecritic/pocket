@@ -51,7 +51,7 @@ final class MCPServerRoutingTests: XCTestCase {
         guard case .object(let serverInfo) = result["serverInfo"] else {
             return XCTFail("Expected serverInfo object")
         }
-        XCTAssertEqual(serverInfo["name"], .string("mirroir-mcp"))
+        XCTAssertEqual(serverInfo["name"], .string("pocket"))
         XCTAssertEqual(serverInfo["version"], .string(MirroirVersion.current))
 
         guard case .object(let capabilities) = result["capabilities"] else {

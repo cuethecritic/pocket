@@ -36,11 +36,8 @@ enum ComponentLoader {
     /// the home folder's overrides, then each skills checkout's `patterns/elements/`.
     /// A project folder's components are never read (Pocket M2).
     static func searchPaths() -> [URL] {
-        let home = ("~" as NSString).expandingTildeInPath
-        let configDir = PermissionPolicy.configDirName
-
         let checkouts = PermissionPolicy.skillsCheckouts
-        let paths = [home + "/" + configDir + "/components"]
+        let paths = [PermissionPolicy.globalConfigDir + "/components"]
             + checkouts.map { $0 + "/patterns/elements" }
         return paths.map { URL(fileURLWithPath: $0) }
     }

@@ -106,8 +106,8 @@ final class ComponentLoaderTests: XCTestCase {
             "Should include at least local and global search paths")
 
         let pathStrings = paths.map { $0.path }
-        XCTAssertTrue(pathStrings.contains { $0.contains(".mirroir-mcp/components") },
-            "Should include .mirroir-mcp/components in search paths")
+        XCTAssertTrue(pathStrings.contains(PermissionPolicy.globalConfigDir + "/components"),
+            "Should include the home settings folder's components in search paths")
     }
 
     func testSearchPathsIncludeSkillsRepo() {
@@ -138,8 +138,7 @@ final class ComponentLoaderTests: XCTestCase {
     func testSearchPathsIncludeHomePatternsElements() {
         let paths = ComponentLoader.searchPaths()
         let pathStrings = paths.map { $0.path }
-        let home = ("~" as NSString).expandingTildeInPath
-        let expected = home + "/.mirroir-mcp/skills/patterns/elements"
+        let expected = PermissionPolicy.globalConfigDir + "/skills/patterns/elements"
 
         // The documented install (`git clone ... ~/.mirroir-mcp/skills`) drops
         // element patterns under the home skills dir; without this path they were

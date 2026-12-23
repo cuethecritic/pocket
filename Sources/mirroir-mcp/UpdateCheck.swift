@@ -127,7 +127,7 @@ enum UpdateCheck {
     // MARK: - Live sources
 
     private static var cachePath: String {
-        (NSHomeDirectory() as NSString).appendingPathComponent(".mirroir-mcp/update-check.json")
+        (PermissionPolicy.globalConfigDir as NSString).appendingPathComponent("update-check.json")
     }
 
     private static func readCache() -> Cache? {
