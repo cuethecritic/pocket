@@ -50,8 +50,13 @@ enum BlockedAppTapGuard {
     /// when it lands on no labelled icon of a blocked app. Only the Home
     /// Screen and Spotlight show app icons with their names.
     static func refusal(
-        at point: CGPoint, elements: [TapPoint], windowHeight: Double, policy: PermissionPolicy
+        at point: CGPoint, elements: [TapPoint], windowHeight: Double, policy: PermissionPolicy,
+        front: FrontApp = .unknown
     ) -> String? {
+        if let launcher = launcherRefusal(elements: elements, front: front) {
+            return "The tap at (\(Int(point.x)), \(Int(point.y))) is on \(launcher), whose taps open apps "
+                + "that carry no name to check against blockedApps. Open apps with launch_app. No input was sent."
+        }
         let home = SpotlightDetector.isHomeScreenVisible(elements: elements, windowHeight: windowHeight)
         guard home || SpotlightDetector.isSpotlightVisible(elements: elements) else { return nil }
         if home, policy.driving != nil, let pill = SpotlightDetector.homeSearchPill(in: elements, windowHeight: windowHeight),
@@ -63,6 +68,22 @@ enum BlockedAppTapGuard {
         for label in elements where label.text != CoreMLElementDetector.iconLabel && isOnIcon(point, of: label) {
             if case .denied(let reason) = policy.checkAppLaunch(label.text.trimmingCharacters(in: .whitespaces)) {
                 return "The tap at (\(Int(point.x)), \(Int(point.y))) lands on the '\(label.text)' icon. \(reason)"
+            }
+        }
+        return nil
+    }
+
+    /// The screen whose taps open an app with no name to check, or nil: the
+    /// App Library, Notification Center or the Lock Screen's notifications
+    /// (`## App Launchers` in system-phrases.md), and the Shortcuts app, whose
+    /// run buttons can open any app (Pocket m2).
+    static func launcherRefusal(elements: [TapPoint], front: FrontApp) -> String? {
+        if let name = front.name, PermissionPolicy.appNamesClose(name, "Shortcuts") { return "the Shortcuts app" }
+        let phrases = SystemPhrases.live.phrases(.appLaunchers)
+        for element in elements {
+            let text = SystemPhrases.fold(element.text)
+            if let phrase = phrases.first(where: { SystemPhrases.matches(text, pattern: $0) }) {
+                return "a screen showing '\(phrase)'"
             }
         }
         return nil
@@ -136,7 +157,7 @@ enum BlockedAppTapGuard {
             return refused
         }
         guard policy.restrictsApps else { return nil }
-        return refusal(at: point, elements: screen.elements, windowHeight: Double(height), policy: policy)
+        return refusal(at: point, elements: screen.elements, windowHeight: Double(height), policy: policy, front: front)
     }
 
     /// The refusal for a tap whose screen could not be read for `reason`.
@@ -171,7 +192,13 @@ enum BlockedAppTapGuard {
         in elements: [TapPoint], windowHeight: Double, policy: PermissionPolicy
     ) -> (app: String, reason: String)? {
         guard policy.restrictsApps else { return nil }
-        for name in returnCandidates(in: elements, windowHeight: windowHeight) {
+        let names = returnCandidates(in: elements, windowHeight: windowHeight)
+        // Pocket m1: a query whose top result cannot be read clears nothing.
+        if names.isEmpty, SpotlightDetector.isSpotlightVisible(elements: elements),
+           SpotlightDetector.holdsQuery(elements: elements) {
+            return ("Spotlight's top result", "It could not be read, so it cannot be checked against blockedApps.")
+        }
+        for name in names {
             if case .denied(let reason) = policy.checkAppLaunch(name) { return (name, reason) }
         }
         return nil
