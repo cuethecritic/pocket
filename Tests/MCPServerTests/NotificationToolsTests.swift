@@ -45,9 +45,10 @@ final class NotificationToolsTests: XCTestCase {
     private let stored = [StoredIPhoneNotification(title: "", sender: "alex.photo", message: "liked your reel")]
 
     private func call(_ name: String, _ args: [String: JSONValue] = [:], banners: StubBanners,
+                      policy: PermissionPolicy = PermissionPolicy(skipPermissions: true, config: nil),
                       store: @escaping @Sendable () throws -> [StoredIPhoneNotification]) -> (text: String, isError: Bool) {
-        let server = MCPServer(policy: PermissionPolicy(skipPermissions: true, config: nil), transport: .stdio)
-        MirroirMCP.registerNotificationTools(server: server, source: banners, store: store)
+        let server = MCPServer(policy: policy, transport: .stdio)
+        MirroirMCP.registerNotificationTools(server: server, policy: policy, source: banners, store: store)
         let response = server.handleRequest(JSONRPCRequest(
             jsonrpc: "2.0", id: .number(1), method: "tools/call",
             params: .object(["name": .string(name), "arguments": .object(args)])))
@@ -125,5 +126,58 @@ final class NotificationToolsTests: XCTestCase {
         banners.pressWorks = false
         let stored = self.stored
         XCTAssertTrue(call("open_notification", ["id": .string("IG-1")], banners: banners, store: { stored }).isError)
+    }
+
+    // MARK: - Pocket M1: a notification opens its app
+
+    private let cashApp = NotificationBanner(id: "CA-1", app: "Cash App", title: "Cash App", subtitle: "",
+                                             body: "You received $20")
+    private let cashStored = [StoredIPhoneNotification(title: "", sender: "Cash App", message: "You received $20")]
+
+    func testANotificationFromABlockedAppIsNotPressed() {
+        let banners = StubBanners([cashApp])
+        let stored = cashStored
+        let policy = PermissionPolicy(skipPermissions: false,
+                                      config: PermissionConfig(allow: ["*"], blockedApps: ["Cash App"]))
+        let reply = call("open_notification", ["id": .string("CA-1")], banners: banners, policy: policy,
+                         store: { stored })
+        XCTAssertTrue(reply.isError, reply.text)
+        XCTAssertTrue(reply.text.contains("Cash App"), reply.text)
+        XCTAssertTrue(banners.pressed.isEmpty, "nothing was pressed")
+    }
+
+    /// Driving mode lets only its listed apps open.
+    func testANotificationFromAnAppDrivingModeDoesNotOpenIsNotPressed() {
+        let banners = StubBanners([cashApp])
+        let stored = cashStored
+        let policy = PermissionPolicy(skipPermissions: false, config: PermissionConfig(
+            allow: ["*"], driving: DrivingRules(on: true, allowedApps: ["Maps"])))
+        let reply = call("open_notification", ["id": .string("CA-1")], banners: banners, policy: policy,
+                         store: { stored })
+        XCTAssertTrue(reply.isError, reply.text)
+        XCTAssertTrue(banners.pressed.isEmpty)
+    }
+
+    func testANotificationFromAnotherAppIsStillPressed() {
+        let banners = StubBanners([instagram])
+        let stored = self.stored
+        let policy = PermissionPolicy(skipPermissions: false,
+                                      config: PermissionConfig(allow: ["*"], blockedApps: ["Cash App"]))
+        let reply = call("open_notification", ["id": .string("IG-1")], banners: banners, policy: policy,
+                         store: { stored })
+        XCTAssertFalse(reply.isError, reply.text)
+        XCTAssertEqual(banners.pressed, ["IG-1"])
+    }
+
+    func testABannerWithNoAppNameIsNotPressedWhileAppsAreBlocked() {
+        let nameless = NotificationBanner(id: "N-1", app: "", title: "alex.photo", subtitle: "", body: "liked your reel")
+        let banners = StubBanners([nameless])
+        let stored = self.stored
+        let policy = PermissionPolicy(skipPermissions: false,
+                                      config: PermissionConfig(allow: ["*"], blockedApps: ["Cash App"]))
+        let reply = call("open_notification", ["id": .string("N-1")], banners: banners, policy: policy,
+                         store: { stored })
+        XCTAssertTrue(reply.isError, reply.text)
+        XCTAssertTrue(banners.pressed.isEmpty)
     }
 }
