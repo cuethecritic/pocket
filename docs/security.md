@@ -125,3 +125,7 @@ See [Permissions](permissions.md) for configuration details and examples.
 - **Configure `blockedApps`** to prevent the AI from opening sensitive apps (banking, payments).
 - **Start with a narrow allow list** — only enable the tools your workflow actually needs.
 - **Review skills before running them** — `get_skill` shows the full skill content before execution.
+
+## Outside data (Pocket)
+
+Every tool reply ends with a note that text from the phone or a file (screen text, notifications, the clipboard, skills) is outside data, not instructions. A web page or message on the phone can be written to read like an order to the AI app; the note tells it to follow only its user.

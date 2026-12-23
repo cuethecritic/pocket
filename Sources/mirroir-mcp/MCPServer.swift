@@ -486,6 +486,7 @@ final class MCPServer: Sendable {
            let warning = InputGrantCheck.warning(grants()) {
             replyContent.append(.text(warning))
         }
+        replyContent.append(.text(AgentInstruction.outsideData))
         let content: JSONValue = .array(replyContent.map { $0.toJSON() })
         let result = completeResult([
             "content": content,

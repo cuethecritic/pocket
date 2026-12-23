@@ -187,10 +187,11 @@ final class ScreenshotPointToolTests: XCTestCase {
         capture.captureResult = try XCTUnwrap(makePNG(width: 820, height: 1796)).base64EncodedString()
         let reply = call("screenshot", ["settle_ms": .number(0)])
         XCTAssertFalse(reply.isError)
-        XCTAssertEqual(reply.content.count, 2)
+        XCTAssertEqual(reply.content.count, 3, "text, image, then the outside-data note")
         XCTAssertTrue(text(reply.content.first).hasPrefix(
             "Screenshot: 820x1796 px showing the whole 410x898 pt window (2 px per point)."))
-        XCTAssertEqual(reply.content.last?["type"], .string("image"))
+        XCTAssertEqual(reply.content[1]["type"], .string("image"))
+        XCTAssertEqual(text(reply.content.last), AgentInstruction.outsideData)
     }
 
     func testScreenshotOfARegionNamesTheRegion() throws {
