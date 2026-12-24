@@ -21,7 +21,7 @@ import Foundation
 extension PermissionConfig {
 
     /// This config with `project`'s restrictions added: its deny list,
-    /// blocked, look-only and confirm lists, never-tap and ask-first words,
+    /// blocked, gated, look-only and confirm lists, never-tap and ask-first words,
     /// and driving mode when this config has it off. Its allow list and
     /// per-app rules open tools, so they are not read.
     public func narrowed(by project: PermissionConfig) -> PermissionConfig {
@@ -29,6 +29,7 @@ extension PermissionConfig {
         result.deny = Self.union(deny, project.deny)
         result.blockedApps = Self.union(blockedApps, project.blockedApps)
         result.lookOnlyApps = Self.union(lookOnlyApps, project.lookOnlyApps)
+        result.gatedApps = Self.union(gatedApps, project.gatedApps)
         result.skipElements = Self.union(skipElements, project.skipElements)
         result.confirmElements = Self.union(confirmElements, project.confirmElements)
         if let words = project.askFirst {

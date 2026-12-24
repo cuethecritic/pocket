@@ -65,7 +65,7 @@ extension MirroirMCP {
                     return .error("Missing required parameter: name (string)")
                 }
 
-                let appDecision = policy.checkAppLaunch(appName)
+                let appDecision = GateChecks.open(appName, policy: policy)
                 DebugLog.log("permission", "checkAppLaunch(\(appName))=\(appDecision)")
                 if case .denied(let reason) = appDecision {
                     return .error(reason)
@@ -111,7 +111,7 @@ extension MirroirMCP {
                 guard let url = args["url"]?.asString() else {
                     return .error("Missing required parameter: url (string)")
                 }
-                if case .denied(let reason) = policy.checkAppLaunch(InputSimulation.openURLAppName) {
+                if case .denied(let reason) = GateChecks.open(InputSimulation.openURLAppName, policy: policy) {
                     return .error(reason)
                 }
                 if case .denied(let reason) = policy.checkURLOpen(url) {

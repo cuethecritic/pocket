@@ -48,11 +48,11 @@ enum IPhoneNotifications {
     static func openRefusal(_ banner: NotificationBanner, policy: PermissionPolicy) -> String? {
         let app = banner.app.trimmingCharacters(in: .whitespaces)
         guard !app.isEmpty else {
-            return policy.restrictsApps
+            return policy.restrictsApps || policy.hasGatedApps
                 ? "The banner names no app, so it cannot be checked against blockedApps. Nothing was pressed."
                 : nil
         }
-        if case .denied(let reason) = policy.checkAppLaunch(app) {
+        if case .denied(let reason) = GateChecks.open(app, policy: policy) {
             return "Opening this notification opens \(app). \(reason) Nothing was pressed."
         }
         return nil

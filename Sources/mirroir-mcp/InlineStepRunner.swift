@@ -183,9 +183,7 @@ enum InlineStepRunner {
     /// in front, or while the app in front is not known (`LookOnlyGuard`).
     private static func lookOnlyStop(_ step: SkillStep, policy: PermissionPolicy) -> StepResult? {
         let tool = toolName(of: step)
-        let front = LookOnlyGuard.front(for: tool, arguments: [:], policy: policy, tracker: .shared)
-        guard let refusal = LookOnlyGuard.refusal(tool: tool, arguments: [:], policy: policy, front: front)
-        else { return nil }
+        guard let refusal = LookOnlyGuard.gatedRefusal(tool: tool, arguments: [:], policy: policy) else { return nil }
         return StepResult(step: step, status: .failed, message: refusal, durationSeconds: 0)
     }
 
@@ -241,7 +239,7 @@ enum InlineStepRunner {
         case .type(let text):
             refusal = BlockedAppTapGuard.keyInputRefusal(
                 pressesReturn: BlockedAppTapGuard.typesReturn(text), bridge: executor.bridge,
-                describer: executor.describer, policy: policy)
+                describer: executor.describer, policy: policy, typed: text)
         default: return nil
         }
         guard let refusal else { return nil }
@@ -287,9 +285,9 @@ enum InlineStepRunner {
         if case .denied(let reason) = policy.checkTool(toolName(of: step)) { return reason }
         switch step {
         case .launch(let app), .resetApp(let app):
-            if case .denied(let reason) = policy.checkAppLaunch(app) { return reason }
+            if case .denied(let reason) = GateChecks.open(app, policy: policy) { return reason }
         case .openURL(let url):
-            if case .denied(let reason) = policy.checkAppLaunch(InputSimulation.openURLAppName) { return reason }
+            if case .denied(let reason) = GateChecks.open(InputSimulation.openURLAppName, policy: policy) { return reason }
             if case .denied(let reason) = policy.checkURLOpen(url) { return reason }
         case .setNetwork:
             if case .denied(let reason) = policy.checkAppLaunch(NetworkToggle.settingsAppName) { return reason }

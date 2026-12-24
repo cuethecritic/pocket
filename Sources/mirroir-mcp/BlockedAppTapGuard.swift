@@ -63,15 +63,15 @@ enum BlockedAppTapGuard {
         var inFolder = false
         if case .springBoard(_, let folder) = front { inFolder = folder != nil }
         guard home || inFolder || SpotlightDetector.isSpotlightVisible(elements: elements) else { return nil }
-        if home, policy.restrictsApps, let pill = SpotlightDetector.homeSearchPill(in: elements, windowHeight: windowHeight),
+        if home, policy.restrictsApps || policy.hasGatedApps, let pill = SpotlightDetector.homeSearchPill(in: elements, windowHeight: windowHeight),
            Double(point.y) > pill.tapY + dockGapBelowPill {
-            let rule = policy.driving != nil ? "driving mode's allowed apps" : "blockedApps"
+            let rule = policy.driving != nil ? "driving mode's allowed apps" : "blockedApps and gatedApps"
             return "The tap at (\(Int(point.x)), \(Int(point.y))) lands in the Dock, whose icons carry no "
                 + "name, so the app it opens cannot be checked against \(rule). "
                 + "Open apps with launch_app. No input was sent."
         }
         for label in elements where label.text != CoreMLElementDetector.iconLabel && isOnIcon(point, of: label) {
-            if case .denied(let reason) = policy.checkAppLaunch(label.text.trimmingCharacters(in: .whitespaces)) {
+            if case .denied(let reason) = GateChecks.open(label.text.trimmingCharacters(in: .whitespaces), policy: policy) {
                 return "The tap at (\(Int(point.x)), \(Int(point.y))) lands on the '\(label.text)' icon. \(reason)"
             }
         }
@@ -127,43 +127,85 @@ enum BlockedAppTapGuard {
     /// front (`NeverTapGuard`); then the tap must not open an app `policy`
     /// refuses. A label is found the way a tap step finds it (`ElementMatcher`).
     /// Nil when there is no window to tap.
+    ///
+    /// A guarded word and a possible send in a message app ask the owner
+    /// (`gate`) instead of refusing outright; the screen is read again after his
+    /// yes, and a control that changed meanwhile is not tapped.
     static func refusal(
         target: Target, bridge: any WindowBridging, describer: any ScreenDescribing,
-        policy: PermissionPolicy, front: FrontApp = FrontAppTracker.shared.current
+        policy: PermissionPolicy, front: FrontApp = FrontAppTracker.shared.current, gate: OwnerGate = .shared
     ) -> String? {
         let askFirst = front.askFirstWords(policy)
+        var named: GuardedTap?
         if case .label(let text) = target, TapStepPoint.parse(text) == nil,
            let refused = NeverTapGuard.refusal(
-               text: text, neverTap: policy.neverTapWords,
-               askFirst: askFirst, app: front.name) {
-            return refused
+               text: text, neverTap: policy.neverTapWords, askFirst: askFirst, app: front.name) {
+            guard gate.isArmed else { return refused }
+            named = GuardedTap(refusal: refused, question: GateChecks.wordQuestion(
+                text: text, word: NeverTapGuard.matchedWord(in: text, words: policy.neverTapWords), app: front.name))
         }
-        guard let height = bridge.getWindowInfo()?.size.height else { return nil }
+        guard let size = bridge.getWindowInfo()?.size else { return named?.refusal }
         guard let screen = describer.describe() else { return unreadableRefusal(reason: "no frame was captured") }
         if let reason = screen.unfitForSafetyCheck { return unreadableRefusal(reason: reason) }
         if SecretScreenGuard.showsPasscodeKeypad(screen.elements) {
             return SecretScreenGuard.tapRefusal
         }
-        let point: CGPoint
-        switch target {
-        case .point(let given): point = given
-        case .label(let text):
-            if let given = TapStepPoint.parse(text) {
-                point = CGPoint(x: given.x, y: given.y)
-            } else if let match = ElementMatcher.findMatch(label: text, in: screen.elements) {
-                point = CGPoint(x: match.element.tapX, y: match.element.tapY)
-            } else {
-                return nil
-            }
+        // A label that is not on the screen yet cannot be shown to the owner.
+        guard let point = self.point(of: target, in: screen.elements) else { return named?.refusal }
+        let guarded = guardedTap(at: point, elements: screen.elements, size: size, policy: policy, front: front)
+        if let asked = guarded ?? named {
+            if let stopped = gate.stop(asked.refusal, asking: asked.question) { return stopped }
+            guard let again = describer.describe(), again.unfitForSafetyCheck == nil,
+                  !SecretScreenGuard.showsPasscodeKeypad(again.elements),
+                  self.point(of: target, in: again.elements) == point,
+                  guardedTap(at: point, elements: again.elements, size: size, policy: policy, front: front) == guarded
+            else { return changedRefusal }
         }
-        if let refused = NeverTapGuard.refusal(
-            at: point, elements: screen.elements, neverTap: policy.neverTapWords,
-            askFirst: askFirst, app: front.name) {
-            return refused
-        }
-        guard policy.restrictsApps else { return nil }
-        return refusal(at: point, elements: screen.elements, windowHeight: Double(height), policy: policy, front: front)
+        guard policy.restrictsApps || policy.hasGatedApps else { return nil }
+        return refusal(at: point, elements: screen.elements, windowHeight: Double(size.height), policy: policy, front: front)
     }
+
+    /// A tap the owner is asked about: what refuses it without him, and the question.
+    struct GuardedTap: Equatable {
+        let refusal: String
+        let question: GateQuestion
+    }
+
+    /// Why a tap at `point` on the screen `elements` show needs the owner: a
+    /// guarded word under it, or a control in a message app that may send. Nil when neither.
+    static func guardedTap(
+        at point: CGPoint, elements: [TapPoint], size: CGSize, policy: PermissionPolicy, front: FrontApp
+    ) -> GuardedTap? {
+        let neverTap = policy.neverTapWords, askFirst = front.askFirstWords(policy)
+        for element in NeverTapGuard.candidates(at: point, in: elements) {
+            guard let reason = NeverTapGuard.refusal(
+                at: point, elements: [element], neverTap: neverTap, askFirst: askFirst, app: front.name)
+            else { continue }
+            return GuardedTap(refusal: reason, question: GateChecks.wordQuestion(
+                text: element.text, word: NeverTapGuard.matchedWord(in: element.text, words: neverTap), app: front.name))
+        }
+        guard let app = front.name,
+              let reason = GateChecks.sendRefusal(at: point, elements: elements, windowSize: size, front: front)
+        else { return nil }
+        return GuardedTap(refusal: reason, question: GateChecks.sendQuestion(
+            app: app, at: point, elements: elements, windowHeight: Double(size.height)))
+    }
+
+    /// Where a tap at `target` lands on the screen `elements` show, or nil when
+    /// the label it names is not there.
+    static func point(of target: Target, in elements: [TapPoint]) -> CGPoint? {
+        switch target {
+        case .point(let given): return given
+        case .label(let text):
+            if let given = TapStepPoint.parse(text) { return CGPoint(x: given.x, y: given.y) }
+            return ElementMatcher.findMatch(label: text, in: elements)
+                .map { CGPoint(x: $0.element.tapX, y: $0.element.tapY) }
+        }
+    }
+
+    /// What is said when the owner allowed one thing and the screen shows another.
+    static let changedRefusal = "The owner allowed it, but the screen changed while he was asked, so nothing was "
+        + "sent. Describe the screen and try again; he is asked again."
 
     /// The refusal for a tap whose screen could not be read for `reason`.
     static func unreadableRefusal(reason: String) -> String {
@@ -196,7 +238,7 @@ enum BlockedAppTapGuard {
     static func refusedTopHit(
         in elements: [TapPoint], windowHeight: Double, policy: PermissionPolicy
     ) -> (app: String, reason: String)? {
-        guard policy.restrictsApps else { return nil }
+        guard policy.restrictsApps || policy.hasGatedApps else { return nil }
         let names = returnCandidates(in: elements, windowHeight: windowHeight)
         // Pocket m1: a top result that cannot be read clears nothing. iOS 27 can
         // show it with no heading, so any Spotlight with no name read counts;
@@ -205,7 +247,7 @@ enum BlockedAppTapGuard {
             return ("Spotlight's top result", "It could not be read, so it cannot be checked against blockedApps.")
         }
         for name in names {
-            if case .denied(let reason) = policy.checkAppLaunch(name) { return (name, reason) }
+            if case .denied(let reason) = GateChecks.open(name, policy: policy) { return (name, reason) }
         }
         return nil
     }
@@ -235,7 +277,8 @@ enum BlockedAppTapGuard {
     /// no window.
     static func keyInputRefusal(
         pressesReturn: Bool, bridge: any WindowBridging, describer: any ScreenDescribing,
-        policy: PermissionPolicy
+        policy: PermissionPolicy, typed: String? = nil,
+        front: FrontApp = FrontAppTracker.shared.current, gate: OwnerGate = .shared
     ) -> String? {
         guard let height = bridge.getWindowInfo()?.size.height else { return nil }
         guard let screen = describer.describe() else {
@@ -243,7 +286,17 @@ enum BlockedAppTapGuard {
         }
         if let reason = screen.unfitForSafetyCheck { return SecretScreenGuard.unreadableRefusal(reason: reason) }
         if SecretScreenGuard.showsSecretEntry(screen.elements) { return SecretScreenGuard.keyRefusal }
-        guard pressesReturn, policy.restrictsApps,
+        if pressesReturn, let app = front.name, PermissionPolicy.returnMaySend(app) {
+            let question = GateChecks.sendQuestion(app: app, at: nil, elements: screen.elements,
+                                                   windowHeight: Double(height), typed: typed)
+            if let stopped = gate.stop(GateChecks.sendText(app: app), asking: question) { return stopped }
+            guard let again = describer.describe(), again.unfitForSafetyCheck == nil,
+                  !SecretScreenGuard.showsSecretEntry(again.elements),
+                  GateChecks.sendQuestion(app: app, at: nil, elements: again.elements,
+                                          windowHeight: Double(height), typed: typed) == question
+            else { return changedRefusal }
+        }
+        guard pressesReturn, policy.restrictsApps || policy.hasGatedApps,
               let refused = refusedTopHit(in: screen.elements, windowHeight: Double(height), policy: policy)
         else { return nil }
         return "Return would open Spotlight's top result, '\(refused.app)'. \(refused.reason) No input was sent."

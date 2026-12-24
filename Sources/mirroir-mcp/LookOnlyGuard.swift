@@ -73,11 +73,25 @@ enum LookOnlyGuard {
     /// screen is read (`FrontAppTracker.refreshFromScreen`): the Home Screen
     /// or a folder opened from it takes input; anything else is refused as before.
     static func serverRefusal(
-        tool: String, arguments: [String: JSONValue], policy: PermissionPolicy, tracker: FrontAppTracker = .shared
+        tool: String, arguments: [String: JSONValue], policy: PermissionPolicy, tracker: FrontAppTracker = .shared,
+        gate: OwnerGate = .shared
     ) -> String? {
+        if gate.isAsking, sendsInput(tool) { return OwnerGate.busyRefusal }
         guard !DrivingGuard.stepByStepTools.contains(tool) else { return nil }
-        return refusal(tool: tool, arguments: arguments, policy: policy,
-                       front: front(for: tool, arguments: arguments, policy: policy, tracker: tracker))
+        return gatedRefusal(tool: tool, arguments: arguments, policy: policy, tracker: tracker, gate: gate)
+    }
+
+    /// `refusal` for the app in front now, after asking the owner (`OwnerGate`):
+    /// his yes to a look-only app lasts the session, to an unknown screen one
+    /// input. A scene is never asked about: it sends inputs nobody checks.
+    static func gatedRefusal(
+        tool: String, arguments: [String: JSONValue], policy: PermissionPolicy,
+        tracker: FrontAppTracker = .shared, gate: OwnerGate = .shared
+    ) -> String? {
+        let front = Self.front(for: tool, arguments: arguments, policy: policy, tracker: tracker)
+        guard let refused = refusal(tool: tool, arguments: arguments, policy: policy, front: front) else { return nil }
+        guard refused != sceneRefusal, tool != "run_steps", tool != "generate_skill" else { return refused }
+        return gate.stop(refused, asking: GateChecks.lookOnlyQuestion(tool: tool, front: front))
     }
 
     /// The app in front for a call to `tool`: the named app, or, when none is

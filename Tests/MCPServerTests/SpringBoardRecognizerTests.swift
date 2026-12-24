@@ -149,6 +149,20 @@ final class SpringBoardRecognizerTests: XCTestCase {
         XCTAssertNil(SpringBoardRecognizer.classify(elements: tiles, windowHeight: height, previous: home))
     }
 
+    /// Page 4 of the first folder tried on a phone (24 Dec 2026): text drawn in
+    /// an icon sat 21 points from its label, which a cloud had shifted.
+    func testTextInsideAnIconDoesNotAddAColumn() {
+        guard let home else { return XCTFail("home not recognized") }
+        let page = [
+            point("Finance", 113, 223),
+            point("@ Binance....", 246, 311), point("Exodus", 98, 312), point("Marcus", 174, 312), point(".US", 267, 329),
+            point("Novi", 253, 398), point("< Afterpay", 168, 398), point("CoinMarketCap", 97, 398),
+            point("Debit+", 251, 491), point("CoinPayments", 98, 520), point("4 cred.ai", 169, 520),
+            point("Affirm Debit+", 252, 520),
+        ]
+        XCTAssertNotNil(SpringBoardRecognizer.classify(elements: page, windowHeight: height, previous: home))
+    }
+
     func testAFolderTitleMustBeAHomeScreenLabel() {
         guard let home else { return XCTFail("home not recognized") }
         var other = financeFolder

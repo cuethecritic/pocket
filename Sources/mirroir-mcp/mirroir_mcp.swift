@@ -61,6 +61,8 @@ struct MirroirMCP {
             break
         }
         let (server, _) = startServer(transport: .stdio)
+        // The owner is at this Mac: gates ask him instead of refusing (docs/POCKET-GATES.md).
+        OwnerGate.shared.setAsker(OwnerGateDialog.ask)
 
         // Start the MCP server loop
         server.run()

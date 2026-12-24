@@ -77,6 +77,8 @@ public struct PermissionConfig: Codable, Sendable {
     /// Per app, words of controls only the owner taps: a tap on one is refused
     /// while that app is in front. They add to `PermissionPolicy.defaultAskFirst`.
     public var askFirst: [String: [String]]?
+    /// Apps that open only after the owner allows it (`PermissionPolicyGates.swift`).
+    public var gatedApps: [String]?
     /// Extra text patterns that make a skill step require confirmation before a
     /// run may execute it. Layered on top of
     /// `DestructiveStepDetector.builtInConfirmPatterns`, never replacing them —
@@ -98,7 +100,7 @@ public struct PermissionConfig: Codable, Sendable {
         confirmElements: [String]? = nil,
         perApp: [String: AppToolRules]? = nil,
         driving: DrivingRules? = nil,
-        lookOnlyApps: [String]? = nil, askFirst: [String: [String]]? = nil
+        lookOnlyApps: [String]? = nil, askFirst: [String: [String]]? = nil, gatedApps: [String]? = nil
     ) {
         self.allow = allow
         self.deny = deny
@@ -109,6 +111,7 @@ public struct PermissionConfig: Codable, Sendable {
         self.driving = driving
         self.lookOnlyApps = lookOnlyApps
         self.askFirst = askFirst
+        self.gatedApps = gatedApps
     }
 }
 
@@ -260,32 +263,6 @@ public struct PermissionPolicy: Sendable {
     /// opens Comdata.
     public func isLookOnly(_ app: String) -> Bool {
         (config?.lookOnlyApps ?? []).contains { Self.appNamesClose($0, app) }
-    }
-
-    /// Whether two app names could open the same app from Spotlight: the same
-    /// `AppNameKey`, one holding the other (three letters or more), or at most
-    /// two letters apart. Erring toward "close" only adds a rule, never drops one.
-    public static func appNamesClose(_ first: String, _ second: String) -> Bool {
-        let a = AppNameKey.key(first), b = AppNameKey.key(second)
-        guard !a.isEmpty, !b.isEmpty else { return false }
-        if a == b { return true }
-        if min(a.count, b.count) >= 3, a.contains(b) || b.contains(a) { return true }
-        return min(a.count, b.count) >= 4 && editDistance(Array(a), Array(b)) <= 2
-    }
-
-    /// Levenshtein distance between two letter arrays.
-    static func editDistance(_ a: [Character], _ b: [Character]) -> Int {
-        var row = Array(0...b.count)
-        for (i, x) in a.enumerated() {
-            var previous = row[0]
-            row[0] = i + 1
-            for (j, y) in b.enumerated() {
-                let kept = row[j + 1]
-                row[j + 1] = x == y ? previous : 1 + min(previous, row[j], row[j + 1])
-                previous = kept
-            }
-        }
-        return row[b.count]
     }
 
     /// Whether any app is look-only, so the front app must be known before input.
