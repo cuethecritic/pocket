@@ -113,6 +113,7 @@ Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for 
 
 | Date | What changed | By |
 | --- | --- | --- |
+| 24 Dec 2026 | Update-check fix shipped to main (Cue: "ship"): Pocket no longer tells him to install upstream's npm release. | Cue, with Claude |
 | 24 Dec 2026 | Installed on Cue's Intel Mac (macOS 15.8.4) from the 23 Dec main build (checksum matched CI): ~/pocket/pocket, ~/.pocket/permissions.json (allow all; blocked Wallet, Cash App, Zelle, Mail, Messages; look-only Comdata, Sidekick, EFS; bank app names still to add), added to the Claude desktop app. Screen Recording and Accessibility granted to pocket; check_health all passed; first screen read worked. Doctor and check_health told him to update to upstream 0.57.0, so the update check was fixed on branch pocket-update-check (Cue: "ship"). | Cue, with Claude |
 | 23 Dec 2026 | Rename shipped to main (Cue: "yes"). | Cue, with Claude |
 | 23 Dec 2026 | Rename green in CI (run 51399009311): XCTest 4,807 of 4,807, swift-testing 371 of 371. Waiting on Cue's ship. | Claude |
