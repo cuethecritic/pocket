@@ -51,7 +51,7 @@ enum GateChecks {
     // MARK: - A guarded word
 
     /// The words a standing yes can cover, for one app and one hour.
-    static let deleteWords: Set<String> = ["delete", "remove", "erase"]
+    static let deleteWords: Set<String> = ["delete", "remove", "erase", "trash"]
 
     /// Words that make a delete too big for a standing yes.
     static let bigDeleteWords = ["account", "all", "everything"]
@@ -77,6 +77,30 @@ enum GateChecks {
         .init(scope: "delete:" + AppNameKey.key(app), seconds: OwnerGate.forNowSeconds, byDefault: false)
     }
 
+    /// The words that need the owner in `front`: the policy's, and in a
+    /// message app "trash", which deletes there.
+    static func guardedWords(_ policy: PermissionPolicy, front: FrontApp) -> [String] {
+        let inMessages = front.name.map(PermissionPolicy.isMessageApp) ?? false
+        return policy.neverTapWords + (inMessages ? ["trash"] : [])
+    }
+
+    /// Whether a tap at `point` lands on a mail app's control that shows no
+    /// text, which may be its bin. The top left corner, where Back sits, is not one.
+    static func mayBeBin(at point: CGPoint, elements: [TapPoint], windowSize: CGSize, front: FrontApp) -> Bool {
+        guard let app = front.name, PermissionPolicy.mailApps.contains(where: { PermissionPolicy.appNamesClose($0, app) }),
+              PermissionPolicy.isMessageApp(app), !isOnText(point, elements: elements) else { return false }
+        return point.x > windowSize.width * (1 - mailSendArea.x) || point.y > windowSize.height * mailSendArea.y
+    }
+
+    /// The question for a control in mail app `app` that shows no text.
+    static func binQuestion(app: String) -> GateQuestion {
+        GateQuestion(
+            title: "Tap a button with no text in \(app)?",
+            detail: "It may be the bin or archive button. Allow for Now covers deleting in \(app) for one hour. "
+                + "Sending still asks.",
+            grant: deleteGrant(app))
+    }
+
     // MARK: - Swiping a row
 
     /// How much of the window's width a sideways stroke crosses to count as a
@@ -91,6 +115,22 @@ enum GateChecks {
         guard let app = front.name, PermissionPolicy.isMessageApp(app) else { return false }
         let across = abs(to.x - from.x), down = abs(to.y - from.y)
         return across >= width * fullSwipeFraction && across > 2 * down && Double(from.x) > backGestureEdge
+    }
+
+    /// Why a sideways scroll_to is not sent in a message app: it repeats a full
+    /// swipe, so one yes could clear several rows. Nil when it may run.
+    static func scrollRefusal(_ direction: ScrollDirection, front: FrontApp) -> String? {
+        guard direction == .left || direction == .right,
+              let app = front.name, PermissionPolicy.isMessageApp(app) else { return nil }
+        return "In \(app), scrolling sideways can archive or delete rows one after another. No input was sent. "
+            + "Use swipe, which asks the owner."
+    }
+
+    /// Why a held finger is not moved in a message app, or nil when it may be.
+    static func heldMoveRefusal(front: FrontApp) -> String? {
+        guard let app = front.name, PermissionPolicy.isMessageApp(app) else { return nil }
+        return "In \(app), a held finger that moves can clear a row with nobody asked. It was not moved. Release it "
+            + "with touch(action:\"cancel\") and use swipe or drag, which ask the owner."
     }
 
     /// The question for a full swipe over the row showing `row`.
@@ -110,14 +150,39 @@ enum GateChecks {
     /// How far from a text's center a tap is still on the text, in points.
     static let onTextReach = 14.0
 
-    /// Where a chat's send button sits: right of and below these fractions.
-    static let chatSendArea = CGPoint(x: 0.6, y: 0.3)
+    /// A stroke shorter than this may still be a tap where it starts, in points.
+    static let tapStroke = 100.0
+
+    /// Where a chat's controls begin, below its header, as a fraction of the
+    /// window. A send arrow and a reaction show no text.
+    static let chatTop = 0.15
 
     /// Where a mail's send button sits: right of and above these fractions.
     static let mailSendArea = CGPoint(x: 0.7, y: 0.25)
 
-    /// Text only a mail being written shows.
-    static let composeMarks = ["cc/bcc", "subject"]
+    /// Where Gmail's and Outlook's quick reply sends: right of and below these fractions.
+    static let quickReplyArea = CGPoint(x: 0.7, y: 0.5)
+
+    /// How a text begins that only a message being written shows, in a message
+    /// app or in a share sheet over another app.
+    static let composeMarks = ["cc/bcc", "subject", "to:", "new message", "new imessage", "imessage", "text message"]
+
+    /// Whether the screen shows a message being written.
+    static func isComposing(_ elements: [TapPoint]) -> Bool {
+        elements.contains { element in
+            let text = SystemPhrases.fold(element.text).trimmingCharacters(in: .whitespaces)
+            return composeMarks.contains { text.hasPrefix($0) }
+        }
+    }
+
+    /// Whether `point` is on a text of two or more letters or digits. OCR can
+    /// read an arrow or a plane as a single one.
+    static func isOnText(_ point: CGPoint, elements: [TapPoint]) -> Bool {
+        NeverTapGuard.candidates(at: point, in: elements).contains {
+            $0.text.filter { $0.isLetter || $0.isNumber }.count >= 2
+                && abs($0.tapY - Double(point.y)) <= onTextReach && NeverTapGuard.horizontalGap(point, $0) == 0
+        }
+    }
 
     /// How far above or below the control its own row reaches, in points.
     static let rowReach = 30.0
@@ -129,26 +194,28 @@ enum GateChecks {
     /// The part of the window under the status bar that names the person or subject.
     static let headerBand = 0.1...0.3
 
-    /// Whether a tap at `point` in a message app may send: on a text holding a
-    /// send word, or on a control showing no readable text where that kind of
-    /// app has its send button (anywhere, while a mail is being written).
+    /// Whether a tap at `point` may send, in a message app or on a message
+    /// being written over any other app: on a text holding a send word, or on a
+    /// control showing no readable text where that kind of app has its send
+    /// button. An app whose name is not exactly a known one gets every area.
     static func maySend(at point: CGPoint, elements: [TapPoint], windowSize: CGSize, front: FrontApp) -> Bool {
-        guard let app = front.name, PermissionPolicy.isMessageApp(app) else { return false }
+        let app = front.name ?? "", composing = isComposing(elements)
+        guard composing || PermissionPolicy.isMessageApp(app) else { return false }
         let near = NeverTapGuard.candidates(at: point, in: elements)
         if near.contains(where: { NeverTapGuard.matchedWord(in: $0.text, words: sendWords) != nil }) { return true }
-        let onText = near.contains {
-            $0.text.contains { $0.isLetter || $0.isNumber }
-                && abs($0.tapY - Double(point.y)) <= onTextReach && NeverTapGuard.horizontalGap(point, $0) == 0
-        }
-        if onText { return false }
+        if isOnText(point, elements: elements) { return false }
         let x = point.x / max(windowSize.width, 1), y = point.y / max(windowSize.height, 1)
-        guard AppNameKey.contains(PermissionPolicy.mailApps, app) else { return x >= chatSendArea.x && y >= chatSendArea.y }
+        let isMail = AppNameKey.contains(PermissionPolicy.mailApps, app)
+        let isChat = !isMail && AppNameKey.contains(PermissionPolicy.messageApps, app)
+        if !isMail, y >= chatTop { return true }
+        if isChat { return false }
         if x >= mailSendArea.x, y <= mailSendArea.y { return true }
-        return x > 1 - mailSendArea.x && elements.contains { element in
-            let text = SystemPhrases.fold(element.text)
-            return composeMarks.contains { text.hasPrefix($0) }
-        }
+        if composing { return x > 1 - mailSendArea.x }
+        return AppNameKey.key(app) != AppNameKey.key("Mail") && x >= quickReplyArea.x && y >= quickReplyArea.y
     }
+
+    /// What a question calls the app in front when Pocket has no name for it.
+    static let unnamedApp = "the open app"
 
     /// What a possible send says when it cannot be asked.
     static func sendText(app: String) -> String {

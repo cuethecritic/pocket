@@ -42,9 +42,12 @@ extension PermissionPolicy {
     /// Message apps that send from the top right of a compose sheet.
     public static let mailApps = ["Mail", "Gmail", "Outlook"]
 
+    /// Apps whose own name is a near miss of a message app's ("Mail", "Maps").
+    static let notMessageApps = ["Maps"]
+
     /// Whether `app` is a message app.
     public static func isMessageApp(_ app: String) -> Bool {
-        messageApps.contains { appNamesClose($0, app) }
+        !AppNameKey.contains(notMessageApps, app) && messageApps.contains { appNamesClose($0, app) }
     }
 
     /// Whether Return in `app` may send what was typed. In a mail app it starts a line.

@@ -157,14 +157,14 @@ enum BlockedAppTapGuard {
         policy: PermissionPolicy, front: FrontApp = FrontAppTracker.shared.current, gate: OwnerGate = .shared,
         stroke: Stroke? = nil
     ) -> String? {
-        let askFirst = front.askFirstWords(policy)
+        let askFirst = front.askFirstWords(policy), neverTap = GateChecks.guardedWords(policy, front: front)
         var named: GuardedTap?
         if case .label(let text) = target, TapStepPoint.parse(text) == nil,
            let refused = NeverTapGuard.refusal(
-               text: text, neverTap: policy.neverTapWords, askFirst: askFirst, app: front.name) {
+               text: text, neverTap: neverTap, askFirst: askFirst, app: front.name) {
             guard gate.isArmed else { return refused }
             named = GuardedTap(refusal: refused, question: GateChecks.wordQuestion(
-                texts: [text], words: NeverTapGuard.matchedWords(in: text, words: policy.neverTapWords + askFirst),
+                texts: [text], words: NeverTapGuard.matchedWords(in: text, words: neverTap + askFirst),
                 app: front.name), shown: [])
         }
         guard let size = bridge.getWindowInfo()?.size else { return named?.refusal }
@@ -232,22 +232,26 @@ enum BlockedAppTapGuard {
     /// Why a tap (or, with `stroke`, a press that moves) at `point` on the
     /// screen `elements` show needs the owner: a possible send in a message app
     /// first, since a draft may hold any word; then a full swipe over a row;
-    /// then every guarded word it may land on. Nil when none.
+    /// then every guarded word it may land on; then a mail app's control with no
+    /// text, which may be its bin. Nil when none.
     static func guardedTap(
         at point: CGPoint, elements: [TapPoint], size: CGSize, policy: PermissionPolicy, front: FrontApp,
         stroke: Stroke? = nil
     ) -> GuardedTap? {
         let row = GateChecks.inReadingOrder(elements)
             .filter { abs($0.tapY - Double(point.y)) <= GateChecks.rowReach }.map(\.text)
+        // A stroke that ends near its start is a tap.
+        let moves = stroke?.to.map { hypot($0.x - point.x, $0.y - point.y) >= GateChecks.tapStroke } ?? false
+        if !moves, GateChecks.maySend(at: point, elements: elements, windowSize: size, front: front) {
+            let app = front.name ?? GateChecks.unnamedApp
+            let header = GateChecks.header(elements, windowHeight: Double(size.height)).map(\.text)
+            return GuardedTap(
+                refusal: GateChecks.sendText(app: app),
+                question: GateChecks.sendQuestion(
+                    app: app, at: point, elements: elements, windowHeight: Double(size.height)),
+                shown: (header + row).map(comparable))
+        }
         if let app = front.name {
-            if stroke == nil, GateChecks.maySend(at: point, elements: elements, windowSize: size, front: front) {
-                let header = GateChecks.header(elements, windowHeight: Double(size.height)).map(\.text)
-                return GuardedTap(
-                    refusal: GateChecks.sendText(app: app),
-                    question: GateChecks.sendQuestion(
-                        app: app, at: point, elements: elements, windowHeight: Double(size.height)),
-                    shown: (header + row).map(comparable))
-            }
             if let to = stroke?.to, GateChecks.maySwipeAway(from: point, to: to, width: size.width, front: front) {
                 return GuardedTap(
                     refusal: "In \(app), a full sideways swipe can archive or delete a row, and only the owner "
@@ -256,7 +260,7 @@ enum BlockedAppTapGuard {
                     shown: row.map(comparable))
             }
         }
-        let neverTap = policy.neverTapWords, askFirst = front.askFirstWords(policy)
+        let neverTap = GateChecks.guardedWords(policy, front: front), askFirst = front.askFirstWords(policy)
         var reason: String?
         var texts: [String] = [], words: [String] = []
         for element in NeverTapGuard.candidates(at: point, in: elements) where !texts.contains(element.text) {
@@ -267,7 +271,14 @@ enum BlockedAppTapGuard {
             texts.append(element.text)
             words += NeverTapGuard.matchedWords(in: element.text, words: neverTap + askFirst)
         }
-        guard let reason else { return nil }
+        guard let reason else {
+            guard !moves, let app = front.name,
+                  GateChecks.mayBeBin(at: point, elements: elements, windowSize: size, front: front) else { return nil }
+            return GuardedTap(
+                refusal: "In \(app), this control shows no text and may delete, and only the owner allows that. "
+                    + "No input was sent. " + AgentInstruction.waitForUser,
+                question: GateChecks.binQuestion(app: app), shown: row.map(comparable))
+        }
         return GuardedTap(refusal: reason, question: GateChecks.wordQuestion(texts: texts, words: words, app: front.name),
                           shown: texts.map(comparable))
     }
@@ -368,8 +379,10 @@ enum BlockedAppTapGuard {
         }
         if let reason = screen.unfitForSafetyCheck { return SecretScreenGuard.unreadableRefusal(reason: reason) }
         if SecretScreenGuard.showsSecretEntry(screen.elements) { return SecretScreenGuard.keyRefusal }
-        if let app = front.name, PermissionPolicy.isMessageApp(app),
-           (pressesReturn && PermissionPolicy.returnMaySend(app)) || GateChecks.maySendChord(chord) {
+        let app = front.name ?? GateChecks.unnamedApp, inMessages = PermissionPolicy.isMessageApp(app)
+        let composingElsewhere = !inMessages && GateChecks.isComposing(screen.elements)
+        let returnSends = pressesReturn && (composingElsewhere || PermissionPolicy.returnMaySend(app))
+        if returnSends || ((inMessages || composingElsewhere) && GateChecks.maySendChord(chord)) {
             let question = GateChecks.sendQuestion(app: app, at: nil, elements: screen.elements,
                                                    windowHeight: Double(height), typed: typed)
             if let stopped = gate.stop(GateChecks.sendText(app: app), asking: question) { return stopped }

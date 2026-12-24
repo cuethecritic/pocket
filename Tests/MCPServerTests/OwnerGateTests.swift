@@ -261,18 +261,80 @@ final class OwnerGateTests: XCTestCase {
         XCTAssertEqual(owner.questions.count, 1)
     }
 
-    /// Attack pass: tidying the inbox must not ask at every icon.
-    func testMailsToolbarAsksOnlyWhileAMailIsWritten() {
+    /// Deleting asks, and "Allow for Now" keeps an inbox cleanup to one box.
+    func testMailsBinAsksOnceForNowAndASendStillAsks() {
         let w = Double(size.width), h = Double(size.height)
         let bin = CGPoint(x: size.width * 0.5, y: size.height * 0.95)
         let reading = [el("Inbox", w * 0.2, h * 0.12), el("Your order", w * 0.4, h * 0.4)]
         let writing = [el("Cancel", w * 0.15, h * 0.12), el("Subject: Hi", w * 0.3, h * 0.35)]
         let owner = Owner()
-        let gate = owner.gate(.allow)
+        let gate = owner.gate(.allowForNow)
+        XCTAssertNil(tap(.point(CGPoint(x: w * 0.4, y: h * 0.4)), [reading], app: "Mail", gate: gate))
+        XCTAssertTrue(owner.questions.isEmpty, "opening a mail")
         XCTAssertNil(tap(.point(bin), [reading], app: "Mail", gate: gate))
-        XCTAssertTrue(owner.questions.isEmpty)
-        XCTAssertNil(tap(.point(bin), [writing], app: "Mail", gate: gate))
+        XCTAssertNil(tap(.point(bin), [reading], app: "Mail", gate: gate))
+        XCTAssertNil(tap(.label("Trash"), [[el("Trash", w * 0.5, h * 0.6)]], app: "Mail", gate: gate))
         XCTAssertEqual(owner.questions.count, 1)
+        XCTAssertNil(tap(.point(bin), [writing], app: "Mail", gate: gate))
+        XCTAssertEqual(owner.questions.count, 2)
+        XCTAssertTrue(owner.questions.last?.title.contains("Send in Mail") == true)
+    }
+
+    // MARK: - Second attack pass
+
+    func testAStrokeThatEndsWhereItStartsIsATap() {
+        for end in [arrow, CGPoint(x: arrow.x - 20, y: arrow.y)] {
+            let refused = BlockedAppTapGuard.refusal(
+                target: .point(arrow), bridge: StubBridge(), describer: screens([thread()]), policy: policy,
+                front: .app("Messages"), gate: Owner().gate(.decline), stroke: BlockedAppTapGuard.Stroke(to: end))
+            XCTAssertTrue(refused?.contains("Send in Messages") == true)
+        }
+    }
+
+    func testAShareSheetOverAnotherAppAsksBeforeItSends() {
+        let owner = Owner()
+        let sheet = [el("New Message", size.width * 0.5, size.height * 0.1), el("To: Alex", size.width * 0.2, size.height * 0.16)]
+        XCTAssertNotNil(tap(.point(arrow), [sheet], app: "Photos", gate: owner.gate(.decline)))
+        XCTAssertNil(tap(.point(arrow), [[el("Library", 100, 100)]], app: "Photos", gate: owner.gate(.decline)))
+        XCTAssertEqual(owner.questions.count, 1)
+    }
+
+    func testAnArrowReadAsOneLetterStillAsks() {
+        let read = thread() + [el("T", Double(arrow.x), Double(arrow.y))]
+        XCTAssertNotNil(tap(.point(arrow), [read], app: "Messages", gate: Owner().gate(.decline)))
+    }
+
+    func testAMisspelledMailAppAndAQuickReplyAreChecked() {
+        let read = [el("Hello there", size.width * 0.3, size.height * 0.4)]
+        let top = CGPoint(x: size.width * 0.9, y: size.height * 0.1)
+        let low = CGPoint(x: size.width * 0.9, y: size.height * 0.7)
+        for (app, point) in [("Gmai", top), ("Gmai", low), ("Gmail", low), ("Outlook", low)] {
+            let owner = Owner()
+            XCTAssertNotNil(tap(.point(point), [read], app: app, gate: owner.gate(.decline)), app)
+            XCTAssertTrue(owner.questions.first?.title.contains("Send in") == true, app)
+        }
+    }
+
+    func testMapsIsNotAMessageApp() {
+        XCTAssertFalse(PermissionPolicy.isMessageApp("Maps"))
+        XCTAssertTrue(PermissionPolicy.isMessageApp("Mial"))
+    }
+
+    func testRepeatedAndHeldSidewaysMovesWaitInAMessageApp() {
+        XCTAssertNotNil(GateChecks.scrollRefusal(.left, front: .app("Mail")))
+        XCTAssertNil(GateChecks.scrollRefusal(.down, front: .app("Mail")))
+        XCTAssertNil(GateChecks.scrollRefusal(.left, front: .app("Photos")))
+        XCTAssertNotNil(GateChecks.heldMoveRefusal(front: .app("Mail")))
+        XCTAssertNil(GateChecks.heldMoveRefusal(front: .app("Photos")))
+    }
+
+    func testAHeldFingerCanAlwaysBeLifted() {
+        for (action, lifts) in [("end", true), ("cancel", true), ("begin", false), ("move", false)] {
+            let refused = LookOnlyGuard.serverRefusal(
+                tool: "touch", arguments: ["action": .string(action)], policy: policy, tracker: FrontAppTracker(),
+                gate: Owner().gate(.allow))
+            XCTAssertEqual(refused == nil, lifts, action)
+        }
     }
 
     func testAFullSwipeOverAMailAsksAndAScrollDoesNot() {

@@ -230,6 +230,14 @@ enum InlineStepRunner {
         let refusal: String?
         switch step {
         // A drag presses where it starts: from and to on one label is a tap.
+        case .drag(let text, let end) where FrontAppTracker.shared.current.name.map(PermissionPolicy.isMessageApp) == true:
+            let to = executor.describer.describe().flatMap { ElementMatcher.findMatch(label: end, in: $0.elements) }
+                .map { CGPoint(x: $0.element.tapX, y: $0.element.tapY) }
+            refusal = BlockedAppTapGuard.refusal(
+                target: .label(text), bridge: executor.bridge, describer: executor.describer, policy: policy,
+                stroke: BlockedAppTapGuard.Stroke(to: to))
+        case .scrollTo(_, let direction, _):
+            refusal = GateChecks.scrollRefusal(direction, front: FrontAppTracker.shared.current)
         case .tap(let text), .longPress(let text, _), .drag(let text, _):
             refusal = BlockedAppTapGuard.refusal(
                 target: .label(text), bridge: executor.bridge, describer: executor.describer, policy: policy)

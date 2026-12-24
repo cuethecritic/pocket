@@ -90,6 +90,9 @@ extension MirroirMCP {
                    let refusal = BlockedAppTapGuard.beginRefusal(at: CGPoint(x: x, y: y), ctx: ctx, policy: policy) {
                     return .error(refusal)
                 }
+                if case .move = command, let refusal = GateChecks.heldMoveRefusal(front: FrontAppTracker.shared.current) {
+                    return .error(refusal)
+                }
                 switch ctx.input.touch(command) {
                 case .success(let outcome): return .text(touchOutcomeText(outcome))
                 case .failure(let touchError): return .error(touchError.description)

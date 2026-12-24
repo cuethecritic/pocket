@@ -83,6 +83,9 @@ extension MirroirMCP {
                 guard let direction = ScrollDirection(rawValue: directionName.lowercased()) else {
                     return .error("Unknown direction: \(directionName). Use \(ScrollDirection.names).")
                 }
+                if let refusal = GateChecks.scrollRefusal(direction, front: FrontAppTracker.shared.current) {
+                    return .error(refusal)
+                }
                 let maxScrolls: Int
                 switch ScrollingRead.scrolls(args["max_scrolls"]?.asInt()) {
                 case .success(let count): maxScrolls = count

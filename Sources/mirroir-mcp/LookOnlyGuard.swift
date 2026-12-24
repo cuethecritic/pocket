@@ -78,6 +78,8 @@ enum LookOnlyGuard {
     ) -> String? {
         if gate.isAsking, sendsInput(tool) { return OwnerGate.busyRefusal }
         guard !DrivingGuard.stepByStepTools.contains(tool) else { return nil }
+        // A held finger can always be lifted: where it was put down was checked.
+        if tool == "touch", let action = arguments["action"]?.asString(), ["end", "cancel"].contains(action) { return nil }
         return gatedRefusal(tool: tool, arguments: arguments, policy: policy, tracker: tracker, gate: gate)
     }
 
