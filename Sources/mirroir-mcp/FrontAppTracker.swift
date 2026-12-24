@@ -14,7 +14,7 @@
  * the License.
  */
 // ABOUTME: Remembers which app Pocket last opened on the phone, so look-only apps and ask-first words know the app in front.
-// ABOUTME: iPhone Mirroring shows pixels, not an app name: only launch_app names the app, and anything that may leave it forgets it.
+// ABOUTME: iPhone Mirroring shows pixels, not an app name: launch_app names the app, a strong screen match names the Home Screen, anything else forgets.
 
 import Foundation
 import HelperLib
@@ -26,6 +26,10 @@ enum FrontApp: Equatable, Sendable {
     case unknown
     /// The app `launch_app` (or a skill's launch step) opened last.
     case app(String)
+    /// The Home Screen, or a folder opened from it (`folder`), as
+    /// `SpringBoardRecognizer` read it; `labels` are the Home Screen's icon
+    /// labels, folded. Checked against the screen again before every input.
+    case springBoard(labels: Set<String>, folder: String?)
 
     /// The app's name, or nil when it is not known.
     var name: String? {
@@ -52,6 +56,23 @@ final class FrontAppTracker: @unchecked Sendable {
 
     private let lock = NSLock()
     private var state: FrontApp = .unknown
+    private var reader: (@Sendable ([String: JSONValue], FrontApp) -> FrontApp?)?
+
+    /// Set how a SpringBoard screen is read for the target a call names
+    /// (`SpringBoardRecognizer` over a fresh screen read).
+    func setSpringBoardReader(_ read: @escaping @Sendable ([String: JSONValue], FrontApp) -> FrontApp?) {
+        lock.lock(); defer { lock.unlock() }
+        reader = read
+    }
+
+    /// The SpringBoard screen the target of a call with `arguments` shows now,
+    /// given the front app known before; nil when none, unread or no reader is set.
+    func readSpringBoard(_ arguments: [String: JSONValue]) -> FrontApp? {
+        lock.lock()
+        let read = reader, before = state
+        lock.unlock()
+        return read?(arguments, before)
+    }
 
     /// The app in front now.
     var current: FrontApp {
@@ -64,6 +85,12 @@ final class FrontAppTracker: @unchecked Sendable {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         lock.lock(); defer { lock.unlock() }
         state = trimmed.isEmpty ? .unknown : .app(trimmed)
+    }
+
+    /// The screen was read and recognized as `front`.
+    func saw(_ front: FrontApp) {
+        lock.lock(); defer { lock.unlock() }
+        state = front
     }
 
     /// The app in front may have changed to one Pocket cannot name.
