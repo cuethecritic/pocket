@@ -94,9 +94,29 @@ final class BlockedAppTapGuardTests: XCTestCase {
             at: CGPoint(x: 72, y: 350), elements: home, windowHeight: height, policy: driving(["Plans"])))
     }
 
-    func testTheDockIsNotCheckedWhenNotDriving() {
+    /// Pocket, 24 Dec 2026: with the Home Screen taking input, a Dock tap
+    /// could open a blocked app (Messages, Mail), since Dock icons carry no name.
+    func testADockTapIsRefusedWhileAppsAreBlocked() {
+        let refusal = BlockedAppTapGuard.refusal(
+            at: CGPoint(x: 341, y: 850), elements: home, windowHeight: height, policy: blocking(["Réglages"]))
+        XCTAssertTrue(refusal?.contains("blockedApps") == true, refusal ?? "nil")
         XCTAssertNil(BlockedAppTapGuard.refusal(
-            at: CGPoint(x: 341, y: 850), elements: home, windowHeight: height, policy: blocking(["Réglages"])))
+            at: CGPoint(x: 341, y: 850), elements: home, windowHeight: height,
+            policy: PermissionPolicy(skipPermissions: false, config: nil)),
+            "with no app restricted the Dock is not checked")
+    }
+
+    /// Pocket, 24 Dec 2026: a folder has no Search pill, so its icons are
+    /// checked when Pocket recognized the folder.
+    func testABlockedAppsIconInARecognizedFolderIsRefused() {
+        let folder = [el("Finance", 175, 150), el("Wallet", 95, 250), el("Notes", 175, 250)]
+        let open = FrontApp.springBoard(labels: ["finance"], folder: "finance")
+        let refusal = BlockedAppTapGuard.refusal(
+            at: CGPoint(x: 95, y: 220), elements: folder, windowHeight: height, policy: blocking(["Wallet"]), front: open)
+        XCTAssertTrue(refusal?.contains("'Wallet' icon") == true, refusal ?? "nil")
+        XCTAssertNil(BlockedAppTapGuard.refusal(
+            at: CGPoint(x: 95, y: 220), elements: folder, windowHeight: height, policy: blocking(["Wallet"])),
+            "outside a recognized folder the same text is no icon")
     }
 
     func testNothingIsBlockedWithoutBlockedApps() {

@@ -14,7 +14,7 @@
  * the License.
  */
 // ABOUTME: While a look-only app is in front, refuses every tool that sends input; only the read-only tools run.
-// ABOUTME: When lookOnlyApps is set and the front app is not known, only launch_app and press_home run until an app is opened.
+// ABOUTME: When lookOnlyApps is set and the front app is not known, only launch_app and press_home run, unless the screen reads as the Home Screen.
 
 import Foundation
 import HelperLib
@@ -56,18 +56,49 @@ enum LookOnlyGuard {
         switch front {
         case .app(let name):
             return policy.isLookOnly(name) ? lookOnlyRefusal(tool: tool, app: name) : nil
+        case .springBoard:
+            // A scene drives the phone with a vision model and no check per
+            // action, so it may open any app: it needs a named app in front.
+            return tool == "run_steps" ? sceneRefusal : nil
         case .unknown:
             return "Pocket cannot tell which app is in front, and some apps are look-only, so '\(tool)' "
-                + "was not sent. Open the app to work in with launch_app first. No input was sent."
+                + "was not sent. Open the app to work in with launch_app first, or press_home: the Home "
+                + "Screen and its folders take input once Pocket reads them. No input was sent."
         }
     }
 
     /// The check in front of a call the server receives. `run_steps` is
     /// checked step by step instead (`InlineStepRunner`), since its first
-    /// step may be the launch that names the app.
-    static func serverRefusal(tool: String, arguments: [String: JSONValue], policy: PermissionPolicy) -> String? {
+    /// step may be the launch that names the app. When no app is named, the
+    /// screen is read (`FrontAppTracker.refreshFromScreen`): the Home Screen
+    /// or a folder opened from it takes input; anything else is refused as before.
+    static func serverRefusal(
+        tool: String, arguments: [String: JSONValue], policy: PermissionPolicy, tracker: FrontAppTracker = .shared
+    ) -> String? {
         guard !DrivingGuard.stepByStepTools.contains(tool) else { return nil }
-        return refusal(tool: tool, arguments: arguments, policy: policy, front: FrontAppTracker.shared.current)
+        return refusal(tool: tool, arguments: arguments, policy: policy,
+                       front: front(for: tool, arguments: arguments, policy: policy, tracker: tracker))
+    }
+
+    /// The app in front for a call to `tool`: the named app, or, when none is
+    /// named and `tool` needs one, what the screen shows right now. Every
+    /// input with no named app reads the screen, so a SpringBoard record is
+    /// never trusted from an earlier call or step.
+    static func front(
+        for tool: String, arguments: [String: JSONValue], policy: PermissionPolicy, tracker: FrontAppTracker
+    ) -> FrontApp {
+        let known = tracker.current
+        guard known.name == nil, waitsOnFrontApp(tool, policy: policy) else { return known }
+        return tracker.refreshFromScreen(arguments)
+    }
+
+    /// The refusal for a scene step while no app is named.
+    static let sceneRefusal = "A scene step drives the phone with no check per action, so it runs only "
+        + "with a named app in front: open it with launch_app first. No input was sent."
+
+    /// Whether `tool` needs the app in front named before it runs.
+    static func waitsOnFrontApp(_ tool: String, policy: PermissionPolicy) -> Bool {
+        policy.hasLookOnlyApps && sendsInput(tool) && !leaveTools.contains(tool) && tool != "generate_skill"
     }
 
     /// Whether `tool` sends input to the phone: driving mode's measure, plus
@@ -85,10 +116,17 @@ enum LookOnlyGuard {
 
     /// Record what a finished call to `tool` did to the app in front. A
     /// failed call changes nothing it was refused before; a failed launch may
-    /// still have left the app, so it forgets.
+    /// still have left the app, so it forgets. Input on a SpringBoard screen
+    /// may open an app or a folder, so the screen is read again; with no
+    /// SpringBoard screen read, it forgets.
     static func observe(
         tool: String, arguments: [String: JSONValue], succeeded: Bool, tracker: FrontAppTracker
     ) {
+        if case .springBoard = tracker.current, sendsInput(tool), !leaveTools.contains(tool),
+           !leavingTools.contains(tool), tool != "generate_skill" {
+            tracker.refreshFromScreen(arguments)
+            return
+        }
         switch tool {
         case "launch_app":
             if succeeded, let name = arguments["name"]?.asString() { tracker.opened(name) } else { tracker.forget() }
@@ -110,8 +148,16 @@ enum LookOnlyGuard {
         }
     }
 
-    /// Record what a finished skill step did to the app in front.
+    /// Record what a finished skill step did to the app in front. A step that
+    /// sends input on a SpringBoard screen may open an app or a folder, so
+    /// the screen is read again.
     static func observe(step: SkillStep, succeeded: Bool, tracker: FrontAppTracker) {
+        let stepTool = InlineStepRunner.toolName(of: step)
+        if case .springBoard = tracker.current, sendsInput(stepTool), !leaveTools.contains(stepTool),
+           !leavingTools.contains(stepTool) {
+            tracker.refreshFromScreen([:])
+            return
+        }
         switch step {
         case .launch(let name):
             if succeeded { tracker.opened(name) } else { tracker.forget() }

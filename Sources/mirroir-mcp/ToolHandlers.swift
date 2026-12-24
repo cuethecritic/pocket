@@ -31,6 +31,13 @@ extension MirroirMCP {
         server.setScreenReader { arguments in
             registry.resolveForTool(arguments).context?.ocrDescriber.describe()
         }
+        FrontAppTracker.shared.setSpringBoardReader { arguments, previous in
+            guard let ctx = registry.resolveForTool(arguments).context,
+                  let height = ctx.bridge.getWindowInfo()?.size.height,
+                  let screen = ctx.ocrDescriber.describe(), screen.unfitForSafetyCheck == nil else { return nil }
+            return SpringBoardRecognizer.classify(
+                elements: screen.elements, windowHeight: Double(height), previous: previous)
+        }
         registerScreenTools(server: server, registry: registry)
         registerInputTools(server: server, registry: registry, policy: policy)
         registerTapTools(server: server, registry: registry, policy: policy)
