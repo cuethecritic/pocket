@@ -31,13 +31,17 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: Probe the box
+      - name: Probe the real binary
         run: |
-          sw_vers
-          swiftc probe/probe.swift -o /tmp/probe
-          echo "== from the shell"; /tmp/probe
-          echo "== stdio pipes, own session"; python3 -c 'import subprocess; print(subprocess.run(["/tmp/probe"],stdin=subprocess.PIPE,capture_output=True,text=True,start_new_session=True).stdout)'
-          echo "== osascript"; bash probe/ask.sh
+          mkdir -p ~/.pocket
+          echo '{"allow":["*"],"deny":[],"blockedApps":[],"lookOnlyApps":["Comdata","Sidekick","EFS"],"gatedApps":["Mail","Gmail","Messages"],"skipElements":["send"]}' > ~/.pocket/permissions.json
+          swift build -c release --product mirroir-mcp 2>&1 | tail -2
+          B=$(swift build -c release --show-bin-path)/mirroir-mcp
+          python3 probe/drive.py "$B" Mail
+          python3 probe/drive.py "$B" zzmailzz
+          python3 probe/drive.py "$B" Weather
+          mkdir -p /tmp/p && cp "$B" /tmp/p/pocket && python3 probe/drive.py /tmp/p/pocket Mail
+          grep -v "^    " ~/.pocket/debug.log | tail -30
           exit 1
       - name: Toolchain
         run: |
