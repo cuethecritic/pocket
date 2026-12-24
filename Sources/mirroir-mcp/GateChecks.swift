@@ -96,7 +96,8 @@ enum GateChecks {
     static func binQuestion(app: String) -> GateQuestion {
         GateQuestion(
             title: "Tap a button with no text in \(app)?",
-            detail: "It may be the bin or archive button. Allow for Now covers deleting in \(app) for one hour. "
+            detail: "It may be the bin, archive, flag or move button. Allow for Now covers these and deleting in \(app) "
+                + "for one hour. "
                 + "Sending still asks.",
             grant: deleteGrant(app))
     }
