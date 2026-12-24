@@ -115,6 +115,7 @@ Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for 
 
 | Date | What changed | By |
 | --- | --- | --- |
+| 24 Dec 2026 | Home Screen recognition green in CI (run 51632897784): XCTest 4,828 of 4,828, swift-testing 371 of 371. Attack-pass fixes in (2 blockers, 2 majors, 2 minors). Waiting on Cue's "ship". | Claude |
 | 24 Dec 2026 | Home Screen recognition built on branch pocket-home-screen (Cue: "yes"): swipes and taps on the Home Screen and its folders while look-only apps are set. Waiting on CI and Cue's "ship". | Claude |
 | 23 Dec 2026 | Rename shipped to main (Cue: "yes"). | Cue, with Claude |
 | 23 Dec 2026 | Rename green in CI (run 51399009311): XCTest 4,807 of 4,807, swift-testing 371 of 371. Waiting on Cue's ship. | Claude |
