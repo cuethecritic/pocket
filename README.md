@@ -139,7 +139,7 @@ What you can do with it:
 
 - **Read-only by default.** Only the 15 read-only tools are exposed until you allow more in [`permissions.json`](docs/permissions.md); `blockedApps` refuses to open the apps you list, such as Wallet, or tap their icons.
 - **Passwords stay yours.** mirroir never answers the Mac's password or Touch ID prompt, and tells agents never to type a password on the phone.
-- **No telemetry.** The only default network call is a daily version check (`updateCheck: false` turns it off).
+- **No telemetry.** Pocket makes no version check (upstream's checks npm, which holds upstream, not Pocket).
 - **Kill switch.** Quit iPhone Mirroring, lock the Mac, or run `mirroir pause`: no further input reaches the phone.
 
 See [Security](docs/security.md) and [SECURITY.md](SECURITY.md).
