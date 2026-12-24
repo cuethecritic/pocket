@@ -182,8 +182,9 @@ enum InlineStepRunner {
     /// A failed result for a step that sends input while a look-only app is
     /// in front, or while the app in front is not known (`LookOnlyGuard`).
     private static func lookOnlyStop(_ step: SkillStep, policy: PermissionPolicy) -> StepResult? {
-        guard let refusal = LookOnlyGuard.refusal(
-            tool: toolName(of: step), arguments: [:], policy: policy, front: FrontAppTracker.shared.current)
+        let tool = toolName(of: step)
+        let front = LookOnlyGuard.front(for: tool, arguments: [:], policy: policy, tracker: .shared)
+        guard let refusal = LookOnlyGuard.refusal(tool: tool, arguments: [:], policy: policy, front: front)
         else { return nil }
         return StepResult(step: step, status: .failed, message: refusal, durationSeconds: 0)
     }

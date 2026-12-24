@@ -20,10 +20,11 @@ import Foundation
 import HelperLib
 
 /// Pure recognition of SpringBoard screens. The Home Screen is a grid of
-/// icon labels (rows of two to four, in at most four columns) with the
-/// Search pill above the Dock; a folder is a grid under a title that was a
-/// label on the Home Screen read just before. A screen that only partly
-/// fits is not recognized, so a look-only app is never mistaken for one.
+/// icon labels in four evenly spaced columns (a folder's: three), every label above the
+/// Search pill sitting in one of them; a folder is such a grid under a title,
+/// entered only from the Home Screen whose label it is, and kept only while
+/// that title stays. A screen that only partly fits is not recognized, so a
+/// look-only app is never mistaken for one.
 enum SpringBoardRecognizer {
 
     /// Fewest label rows of the grid.
@@ -32,10 +33,16 @@ enum SpringBoardRecognizer {
     /// Fewest labels in a row for it to count as a grid row.
     static let minLabelsPerRow = 2
 
-    /// Most columns a Home Screen or folder grid has.
-    static let maxColumns = 4
+    /// How many columns an iPhone Home Screen grid has.
+    static let homeColumns = 4
 
-    /// How far apart, in points, two labels may sit and share a row or column.
+    /// How many columns an iPhone folder grid has.
+    static let folderColumns = 3
+
+    /// How far apart neighbouring icon columns sit, in points (measured: 76 to 80).
+    static let columnSpacing = 60.0...100.0
+
+    /// How far, in points, a value may sit from the first of its row or column.
     static let bandTolerance = 20.0
 
     /// Longest icon label OCR returns (iOS cuts longer names with an ellipsis).
@@ -54,16 +61,20 @@ enum SpringBoardRecognizer {
         let labels = iconLabels(elements, windowHeight: windowHeight)
         if let pill = SpotlightDetector.homeSearchPill(in: elements, windowHeight: windowHeight) {
             let grid = labels.filter { $0.tapY < pill.tapY }
-            guard isGrid(grid) else { return nil }
+            guard isGrid(grid, columns: homeColumns) else { return nil }
             return .springBoard(labels: Set(grid.map { HomeScreenAppIcon.fold($0.text) }), folder: nil)
         }
-        guard case .springBoard(let homeLabels, _) = previous else { return nil }
+        guard case .springBoard(let homeLabels, let openFolder) = previous else { return nil }
         let titleBand = windowHeight * folderTitleFraction
-        let titles = labels.filter { $0.tapY <= titleBand && homeLabels.contains(HomeScreenAppIcon.fold($0.text)) }
-        guard titles.count == 1, let title = titles.first else { return nil }
+        let top = labels.filter { $0.tapY <= titleBand }
+        // The title is the topmost label, alone on its line.
+        guard let title = top.min(by: { $0.tapY < $1.tapY }) else { return nil }
+        let name = HomeScreenAppIcon.fold(title.text)
+        guard top.filter({ abs($0.tapY - title.tapY) <= bandTolerance }).count == 1,
+              homeLabels.contains(name), openFolder == nil || openFolder == name else { return nil }
         let grid = labels.filter { $0.tapY > title.tapY + bandTolerance }
-        guard isGrid(grid) else { return nil }
-        return .springBoard(labels: homeLabels, folder: HomeScreenAppIcon.fold(title.text))
+        guard isGrid(grid, columns: folderColumns) else { return nil }
+        return .springBoard(labels: homeLabels, folder: name)
     }
 
     /// Text that can be an icon label: below the status bar, short, with a letter.
@@ -76,20 +87,23 @@ enum SpringBoardRecognizer {
         }
     }
 
-    /// Whether `labels` form an icon grid: enough rows of several labels,
-    /// all of them in at most `maxColumns` columns.
-    static func isGrid(_ labels: [TapPoint]) -> Bool {
+    /// Whether `labels` form an icon grid: enough rows of several labels, in
+    /// exactly `columns` columns at icon spacing, and no label outside a column.
+    static func isGrid(_ labels: [TapPoint], columns count: Int) -> Bool {
         let rows = bands(labels.map(\.tapY)).filter { $0.count >= minLabelsPerRow }
         guard rows.count >= minGridRows else { return false }
-        let rowLabels = labels.filter { label in rows.contains { $0.contains(label.tapY) } }
-        return bands(rowLabels.map(\.tapX)).count <= maxColumns
+        let columns = bands(labels.map(\.tapX))
+        guard columns.count == count else { return false }
+        let centers = columns.map { $0.reduce(0, +) / Double($0.count) }
+        return zip(centers, centers.dropFirst()).allSatisfy { columnSpacing.contains($1 - $0) }
     }
 
-    /// `values` grouped into bands of neighbours no more than `bandTolerance` apart.
+    /// `values` grouped into bands: each band holds the values no more than
+    /// `bandTolerance` past its first, so a slow drift never chains into one band.
     static func bands(_ values: [Double]) -> [[Double]] {
         var groups: [[Double]] = []
         for value in values.sorted() {
-            if let last = groups.last?.last, value - last <= bandTolerance {
+            if let first = groups.last?.first, value - first <= bandTolerance {
                 groups[groups.count - 1].append(value)
             } else {
                 groups.append([value])

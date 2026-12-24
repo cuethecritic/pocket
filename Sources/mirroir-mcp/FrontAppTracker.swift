@@ -65,13 +65,20 @@ final class FrontAppTracker: @unchecked Sendable {
         reader = read
     }
 
-    /// The SpringBoard screen the target of a call with `arguments` shows now,
-    /// given the front app known before; nil when none, unread or no reader is set.
-    func readSpringBoard(_ arguments: [String: JSONValue]) -> FrontApp? {
+    /// Read the screen of the target a call with `arguments` names and
+    /// record what it shows: a SpringBoard screen, or unknown when it is
+    /// none, could not be read or no reader is set. The read runs outside the
+    /// lock, so the record changes only if nothing else changed it meanwhile
+    /// (a launch that named an app wins). Returns the record after.
+    @discardableResult
+    func refreshFromScreen(_ arguments: [String: JSONValue]) -> FrontApp {
         lock.lock()
         let read = reader, before = state
         lock.unlock()
-        return read?(arguments, before)
+        let seen = read?(arguments, before) ?? .unknown
+        lock.lock(); defer { lock.unlock() }
+        if state == before { state = seen }
+        return state
     }
 
     /// The app in front now.
@@ -87,7 +94,7 @@ final class FrontAppTracker: @unchecked Sendable {
         state = trimmed.isEmpty ? .unknown : .app(trimmed)
     }
 
-    /// The screen was read and recognized as `front`.
+    /// The screen was read and recognized as `front` (tests and replays).
     func saw(_ front: FrontApp) {
         lock.lock(); defer { lock.unlock() }
         state = front

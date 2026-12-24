@@ -107,6 +107,48 @@ final class SpringBoardRecognizerTests: XCTestCase {
                                                     previous: .app("Motive")))
     }
 
+    /// Attack pass, 24 Dec 2026: a two-column list (merchant, date) over a bottom search bar.
+    func testATwoColumnListWithASearchBarIsNotTheHomeScreen() {
+        var list: [TapPoint] = []
+        for row in 0..<8 {
+            let y = 150 + Double(row) * 45
+            list.append(point("Merchant \(row)", 60, y))
+            list.append(point("Dec \(row + 1)", 300, y))
+        }
+        list.append(point("Q Search", 176, 636))
+        XCTAssertNil(SpringBoardRecognizer.classify(elements: list, windowHeight: height, previous: .unknown))
+    }
+
+    /// Attack pass: columns that drift a little per row must not chain into four bands.
+    func testDriftingColumnsAreNotAGrid() {
+        var drift: [TapPoint] = []
+        for row in 0..<6 {
+            let shift = Double(row) * 18
+            drift.append(point("Left", 60 + shift, 150 + Double(row) * 60))
+            drift.append(point("Right", 220 + shift, 150 + Double(row) * 60))
+        }
+        drift.append(point("Q Search", 176, 636))
+        XCTAssertNil(SpringBoardRecognizer.classify(elements: drift, windowHeight: height, previous: .unknown))
+    }
+
+    /// Attack pass: an open folder can only stay that folder, never turn into
+    /// another Home label's screen (an app titled with its own name).
+    func testAFolderCannotChainIntoAnotherTitle() {
+        guard let home,
+              let folder = SpringBoardRecognizer.classify(elements: financeFolder, windowHeight: height, previous: home)
+        else { return XCTFail("not recognized") }
+        var travel = financeFolder
+        travel[0] = point("Travel", 175, 150)
+        XCTAssertNil(SpringBoardRecognizer.classify(elements: travel, windowHeight: height, previous: folder))
+    }
+
+    func testAFolderWithTextOutsideItsThreeColumnsIsNot() {
+        guard let home else { return XCTFail("home not recognized") }
+        var tiles = financeFolder
+        tiles.append(point("Balance", 330, 340))
+        XCTAssertNil(SpringBoardRecognizer.classify(elements: tiles, windowHeight: height, previous: home))
+    }
+
     func testAFolderTitleMustBeAHomeScreenLabel() {
         guard let home else { return XCTFail("home not recognized") }
         var other = financeFolder

@@ -47,8 +47,10 @@ enum BlockedAppTapGuard {
 
 
     /// The refusal for a tap at `point` on the screen `elements` show, or nil
-    /// when it lands on no labelled icon of a blocked app. Only the Home
-    /// Screen and Spotlight show app icons with their names.
+    /// when it lands on no labelled icon of a blocked app. The Home Screen, a
+    /// folder Pocket recognized (`front`) and Spotlight show app icons with
+    /// their names; a Dock tap is refused while apps are restricted, since its
+    /// icons carry none.
     static func refusal(
         at point: CGPoint, elements: [TapPoint], windowHeight: Double, policy: PermissionPolicy,
         front: FrontApp = .unknown
@@ -58,12 +60,15 @@ enum BlockedAppTapGuard {
                 + "that carry no name to check against blockedApps. Open apps with launch_app. No input was sent."
         }
         let home = SpotlightDetector.isHomeScreenVisible(elements: elements, windowHeight: windowHeight)
-        guard home || SpotlightDetector.isSpotlightVisible(elements: elements) else { return nil }
-        if home, policy.driving != nil, let pill = SpotlightDetector.homeSearchPill(in: elements, windowHeight: windowHeight),
+        var inFolder = false
+        if case .springBoard(_, let folder) = front { inFolder = folder != nil }
+        guard home || inFolder || SpotlightDetector.isSpotlightVisible(elements: elements) else { return nil }
+        if home, policy.restrictsApps, let pill = SpotlightDetector.homeSearchPill(in: elements, windowHeight: windowHeight),
            Double(point.y) > pill.tapY + dockGapBelowPill {
+            let rule = policy.driving != nil ? "driving mode's allowed apps" : "blockedApps"
             return "The tap at (\(Int(point.x)), \(Int(point.y))) lands in the Dock, whose icons carry no "
-                + "name, so the app it opens cannot be checked against driving mode's allowed apps. "
-                + "Open a listed app with launch_app. No input was sent."
+                + "name, so the app it opens cannot be checked against \(rule). "
+                + "Open apps with launch_app. No input was sent."
         }
         for label in elements where label.text != CoreMLElementDetector.iconLabel && isOnIcon(point, of: label) {
             if case .denied(let reason) = policy.checkAppLaunch(label.text.trimmingCharacters(in: .whitespaces)) {

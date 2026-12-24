@@ -184,9 +184,40 @@ final class LookOnlyGuardTests: XCTestCase {
         XCTAssertEqual(inFolder.current, folder, "a tap that opened a folder keeps SpringBoard")
     }
 
-    func testASkillStepOnTheHomeScreenForgetsIt() {
-        let board = tracker(reading: home, front: home)
-        LookOnlyGuard.observe(step: .tap(label: "Finance"), succeeded: true, tracker: board)
-        XCTAssertEqual(board.current, .unknown, "a step has no screen read after it")
+    func testASkillStepOnTheHomeScreenReadsTheScreenAgain() {
+        let left = tracker(reading: nil, front: home)
+        LookOnlyGuard.observe(step: .tap(label: "Comdata"), succeeded: true, tracker: left)
+        XCTAssertEqual(left.current, .unknown, "the step opened an app")
+        let stayed = tracker(reading: home, front: home)
+        LookOnlyGuard.observe(step: .tap(label: "Finance"), succeeded: true, tracker: stayed)
+        XCTAssertEqual(stayed.current, home)
+    }
+
+    /// Attack pass, 24 Dec 2026: run_steps (a repeat's turns, a condition's
+    /// action) must read the screen for every action, not trust the record.
+    func testEveryStepWithNoNamedAppReadsTheScreen() {
+        let opened = tracker(reading: nil, front: home)
+        let front = LookOnlyGuard.front(for: "tap", arguments: [:], policy: policy, tracker: opened)
+        XCTAssertEqual(front, .unknown)
+        XCTAssertNotNil(LookOnlyGuard.refusal(tool: "tap", arguments: [:], policy: policy, front: front))
+    }
+
+    /// A scene drives the phone with no check per action.
+    func testASceneStepNeedsANamedApp() {
+        XCTAssertEqual(LookOnlyGuard.refusal(tool: "run_steps", arguments: [:], policy: policy, front: home),
+                       LookOnlyGuard.sceneRefusal)
+        XCTAssertNil(LookOnlyGuard.refusal(tool: "run_steps", arguments: [:], policy: policy, front: .app("Motive")))
+    }
+
+    /// Attack pass: a launch that names an app while the screen is read wins.
+    func testALaunchDuringAReadIsNotOverwritten() {
+        let board = FrontAppTracker()
+        let home = self.home
+        board.setSpringBoardReader { _, _ in
+            board.opened("Comdata")
+            return home
+        }
+        XCTAssertEqual(board.refreshFromScreen([:]), .app("Comdata"))
+        XCTAssertEqual(board.current, .app("Comdata"))
     }
 }
