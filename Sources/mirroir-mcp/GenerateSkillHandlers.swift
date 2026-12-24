@@ -291,6 +291,11 @@ extension MirroirMCP {
         // Permission checks must run BEFORE any destructive action. A blocked
         // app should never have its current session force-quit/reset, even
         // if reset_before_explore is set in APP.md.
+        // The explorer taps with no check per tap, so nobody could be asked.
+        if policy.isGated(appName) {
+            return .error("\(appName) is an app the owner is asked about, and the explorer taps without asking, "
+                + "so it does not explore it. Use launch_app and tap there instead.")
+        }
         if case .denied(let reason) = GateChecks.open(appName, policy: policy) {
             return .error(reason)
         }

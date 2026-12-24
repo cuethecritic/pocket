@@ -16,6 +16,7 @@
 // ABOUTME: Runs a list of skill steps handed over in one MCP call, through the same StepExecutor `mirroir test` uses.
 // ABOUTME: Every step is checked against the permission policy before the first one runs; the run stops at the first failure.
 
+import CoreGraphics
 import Foundation
 import HelperLib
 
@@ -232,14 +233,24 @@ enum InlineStepRunner {
         case .tap(let text), .longPress(let text, _), .drag(let text, _):
             refusal = BlockedAppTapGuard.refusal(
                 target: .label(text), bridge: executor.bridge, describer: executor.describer, policy: policy)
-        case .pressKey(let key, _):
+        case .pressKey(let key, let modifiers):
             refusal = BlockedAppTapGuard.keyInputRefusal(
                 pressesReturn: BlockedAppTapGuard.pressesReturn(key: key), bridge: executor.bridge,
-                describer: executor.describer, policy: policy)
+                describer: executor.describer, policy: policy, chord: modifiers + [key])
         case .type(let text):
             refusal = BlockedAppTapGuard.keyInputRefusal(
                 pressesReturn: BlockedAppTapGuard.typesReturn(text), bridge: executor.bridge,
                 describer: executor.describer, policy: policy, typed: text)
+        case .swipe(let direction):
+            // A step's sideways swipe crosses the middle of the window, so in a
+            // message app it can clear the row there.
+            guard ["left", "right"].contains(direction.lowercased()),
+                  FrontAppTracker.shared.current.name.map(PermissionPolicy.isMessageApp) == true,
+                  let size = executor.bridge.getWindowInfo()?.size else { return nil }
+            let end = direction.lowercased() == "left" ? 0 : size.width
+            refusal = BlockedAppTapGuard.refusal(
+                target: .point(CGPoint(x: size.width / 2, y: size.height / 2)), bridge: executor.bridge,
+                describer: executor.describer, policy: policy, stroke: BlockedAppTapGuard.Stroke(to: CGPoint(x: end, y: size.height / 2)))
         default: return nil
         }
         guard let refusal else { return nil }
@@ -290,7 +301,7 @@ enum InlineStepRunner {
             if case .denied(let reason) = GateChecks.open(InputSimulation.openURLAppName, policy: policy) { return reason }
             if case .denied(let reason) = policy.checkURLOpen(url) { return reason }
         case .setNetwork:
-            if case .denied(let reason) = policy.checkAppLaunch(NetworkToggle.settingsAppName) { return reason }
+            if case .denied(let reason) = GateChecks.open(NetworkToggle.settingsAppName, policy: policy) { return reason }
         case .measure(_, let action, _, _), .condition(_, let action), .repeatUntil(_, _, let action),
              .expectChange(let action):
             return denial(for: action, policy: policy)

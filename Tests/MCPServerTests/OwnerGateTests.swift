@@ -149,7 +149,7 @@ final class OwnerGateTests: XCTestCase {
         XCTAssertNil(tap(point, [payScreen], app: "Shop", gate: gate))
         XCTAssertNil(tap(point, [payScreen], app: "Shop", gate: gate))
         XCTAssertEqual(owner.questions.count, 2)
-        XCTAssertTrue(owner.questions[0].title.contains("Pay $40"))
+        XCTAssertTrue(owner.questions[0].detail.contains("Pay $40"))
         XCTAssertNil(owner.questions[0].grant, "money has no standing yes")
     }
 
@@ -192,30 +192,35 @@ final class OwnerGateTests: XCTestCase {
 
     // MARK: - Messages
 
-    /// A conversation with a draft; the send arrow at (330, 700) shows no text.
+    /// A conversation with a draft; the send arrow at (`arrow`) shows no text.
+    /// Positions are fractions of the stub window.
+    private var size: CGSize { StubBridge().windowInfo?.size ?? .zero }
+    private var arrow: CGPoint { CGPoint(x: size.width * 0.95, y: size.height * 0.8) }
     private func thread(_ name: String = "Alex", draft: String = "On my way") -> [TapPoint] {
-        [el("<", 20, 90), el(name, 175, 110), el("Where are you", 100, 400), el(draft, 150, 700)]
+        let w = Double(size.width), h = Double(size.height)
+        return [el("<", w * 0.05, h * 0.12), el(name, w * 0.5, h * 0.14), el("Where are you", w * 0.3, h * 0.45),
+                el(draft, w * 0.35, h * 0.8)]
     }
 
     func testAnUnlabelledControlInAMessageAppAsksWithWhoAndWhat() {
         let owner = Owner()
-        XCTAssertNil(tap(.point(CGPoint(x: 330, y: 700)), [thread()], app: "Messages", gate: owner.gate(.allow)))
+        XCTAssertNil(tap(.point(arrow), [thread()], app: "Messages", gate: owner.gate(.allow)))
         XCTAssertEqual(owner.questions.count, 1)
         XCTAssertTrue(owner.questions.first?.detail.contains("Alex") == true)
         XCTAssertTrue(owner.questions.first?.detail.contains("On my way") == true)
     }
 
     func testAMessageWhoseRecipientChangedIsNotSent() {
-        XCTAssertEqual(tap(.point(CGPoint(x: 330, y: 700)), [thread(), thread("Sam")], app: "Messages",
+        XCTAssertEqual(tap(.point(arrow), [thread(), thread("Sam")], app: "Messages",
                            gate: Owner().gate(.allow)), BlockedAppTapGuard.changedRefusal)
     }
 
     func testReadingAThreadAsksNothing() {
         let owner = Owner()
         let gate = owner.gate(.decline)
-        XCTAssertNil(tap(.point(CGPoint(x: 100, y: 400)), [thread()], app: "Messages", gate: gate), "text")
-        XCTAssertNil(tap(.point(CGPoint(x: 20, y: 90)), [thread()], app: "Messages", gate: gate), "back")
-        XCTAssertNil(tap(.point(CGPoint(x: 330, y: 700)), [thread()], app: "Notes", gate: gate), "not a message app")
+        XCTAssertNil(tap(.point(CGPoint(x: size.width * 0.3, y: size.height * 0.45)), [thread()], app: "Messages", gate: gate), "text")
+        XCTAssertNil(tap(.point(CGPoint(x: size.width * 0.05, y: size.height * 0.12)), [thread()], app: "Messages", gate: gate), "back")
+        XCTAssertNil(tap(.point(arrow), [thread()], app: "Notes", gate: gate), "not a message app")
         XCTAssertTrue(owner.questions.isEmpty)
     }
 
@@ -232,9 +237,79 @@ final class OwnerGateTests: XCTestCase {
         XCTAssertEqual(owner.questions.count, 1, "Return in Mail starts a line")
     }
 
+    /// Attack pass: a draft that says "remove" must not ride on a delete's yes.
+    func testADeleteYesNeverCoversASend() {
+        let owner = Owner()
+        let gate = owner.gate(.allowForNow)
+        XCTAssertNil(tap(.label("Delete"), [[el("Delete", 170, 600)]], app: "Messages", gate: gate))
+        XCTAssertNil(tap(.point(arrow), [thread(draft: "please remove me")], app: "Messages", gate: gate))
+        XCTAssertEqual(owner.questions.count, 2)
+        XCTAssertTrue(owner.questions.last?.title.contains("Send in Messages") == true)
+        XCTAssertNil(owner.questions.last?.grant)
+    }
+
+    func testADeleteBesideMoneyOrOfAnAccountHasNoStandingYes() {
+        XCTAssertNil(GateChecks.wordQuestion(texts: ["Remove", "Pay"], words: ["remove", "pay"], app: "Shop").grant)
+        XCTAssertNil(GateChecks.wordQuestion(texts: ["Delete Account"], words: ["delete"], app: "Shop").grant)
+        XCTAssertNotNil(GateChecks.wordQuestion(texts: ["Delete"], words: ["delete"], app: "Shop").grant)
+    }
+
+    func testAButtonThatReadsSendAsksInMail() {
+        let owner = Owner()
+        XCTAssertNil(tap(.label("Send"), [[el("New Message", 100, 120), el("Send", 300, 120)]], app: "Mail",
+                         gate: owner.gate(.allow)))
+        XCTAssertEqual(owner.questions.count, 1)
+    }
+
+    /// Attack pass: tidying the inbox must not ask at every icon.
+    func testMailsToolbarAsksOnlyWhileAMailIsWritten() {
+        let w = Double(size.width), h = Double(size.height)
+        let bin = CGPoint(x: size.width * 0.5, y: size.height * 0.95)
+        let reading = [el("Inbox", w * 0.2, h * 0.12), el("Your order", w * 0.4, h * 0.4)]
+        let writing = [el("Cancel", w * 0.15, h * 0.12), el("Subject: Hi", w * 0.3, h * 0.35)]
+        let owner = Owner()
+        let gate = owner.gate(.allow)
+        XCTAssertNil(tap(.point(bin), [reading], app: "Mail", gate: gate))
+        XCTAssertTrue(owner.questions.isEmpty)
+        XCTAssertNil(tap(.point(bin), [writing], app: "Mail", gate: gate))
+        XCTAssertEqual(owner.questions.count, 1)
+    }
+
+    func testAFullSwipeOverAMailAsksAndAScrollDoesNot() {
+        let owner = Owner()
+        let gate = owner.gate(.allowForNow)
+        let start = CGPoint(x: size.width * 0.9, y: size.height * 0.45)
+        let stroke: (CGPoint) -> String? = { end in
+            BlockedAppTapGuard.refusal(
+                target: .point(start), bridge: StubBridge(), describer: self.screens([self.thread()]), policy: self.policy,
+                front: .app("Mail"), gate: gate, stroke: BlockedAppTapGuard.Stroke(to: end))
+        }
+        XCTAssertNil(stroke(CGPoint(x: start.x, y: size.height * 0.1)))
+        XCTAssertTrue(owner.questions.isEmpty, "a scroll")
+        XCTAssertNil(stroke(CGPoint(x: size.width * 0.1, y: start.y)))
+        XCTAssertNil(stroke(CGPoint(x: size.width * 0.1, y: start.y)))
+        XCTAssertEqual(owner.questions.count, 1, "allowed for now")
+    }
+
+    func testAnUnfamiliarCommandShortcutAsksInMail() {
+        XCTAssertTrue(GateChecks.maySendChord(["command", "return"]))
+        XCTAssertTrue(GateChecks.maySendChord(["command", "shift", "d"]))
+        XCTAssertFalse(GateChecks.maySendChord(["command", "a"]))
+        XCTAssertFalse(GateChecks.maySendChord(["return"]))
+    }
+
+    /// Attack pass: in a long thread the draft is the last text, so the cut takes the start.
+    func testTheDraftIsShownUnderALongThread() {
+        let w = Double(size.width), h = Double(size.height)
+        let long = (0..<20).map { el("a long earlier message number \($0)", w * 0.4, h * (0.35 + Double($0) * 0.02)) }
+        let question = GateChecks.sendQuestion(
+            app: "Messages", at: nil, elements: long + [el("the draft", w * 0.4, h * 0.85)], windowHeight: h)
+        XCTAssertTrue(question.detail.contains("the draft"))
+    }
+
     // MARK: - Look-only apps
 
-    func testALookOnlyAppAsksOnceAndAnUnknownScreenEveryTime() {
+    func testALookOnlyAppAsksOnceAndAnUnknownScreenIsRefused() {
         let owner = Owner()
         let gate = owner.gate(.allow)
         let comdata = FrontAppTracker()
@@ -243,11 +318,23 @@ final class OwnerGateTests: XCTestCase {
             XCTAssertNil(LookOnlyGuard.serverRefusal(tool: "tap", arguments: [:], policy: policy, tracker: comdata, gate: gate))
         }
         XCTAssertEqual(owner.questions.count, 1)
-        for _ in 0..<2 {
-            XCTAssertNil(LookOnlyGuard.serverRefusal(
-                tool: "tap", arguments: [:], policy: policy, tracker: FrontAppTracker(), gate: gate))
-        }
-        XCTAssertEqual(owner.questions.count, 3)
+        XCTAssertTrue(LookOnlyGuard.serverRefusal(
+            tool: "tap", arguments: [:], policy: policy, tracker: FrontAppTracker(), gate: gate)?
+            .contains("launch_app") == true, "an unknown screen is not asked about")
+        XCTAssertEqual(owner.questions.count, 1)
+    }
+
+    /// Attack pass: a gated app may be on an unknown screen too.
+    func testAGatedAppMakesAnUnknownScreenWait() {
+        let gated = PermissionPolicy(skipPermissions: false, config: PermissionConfig(allow: ["*"], gatedApps: ["Mail"]))
+        XCTAssertNotNil(LookOnlyGuard.serverRefusal(
+            tool: "type_text", arguments: [:], policy: gated, tracker: FrontAppTracker(), gate: Owner().gate(.allow)))
+    }
+
+    /// Attack pass: a deep link opens an app nobody was asked about.
+    func testADeepLinkIsRefusedWhileAppsAreGated() {
+        guard case .denied = policy.checkURLOpen("sms:5551234") else { return XCTFail("opened") }
+        XCTAssertEqual(policy.checkURLOpen("https://example.com"), .allowed)
     }
 
     func testAProjectFileCanAddAGatedAppButNotRemoveOne() {

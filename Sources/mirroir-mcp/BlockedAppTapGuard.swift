@@ -53,7 +53,7 @@ enum BlockedAppTapGuard {
     /// icons carry none.
     static func refusal(
         at point: CGPoint, elements: [TapPoint], windowHeight: Double, policy: PermissionPolicy,
-        front: FrontApp = .unknown
+        front: FrontApp = .unknown, gate: OwnerGate = .shared
     ) -> String? {
         if let launcher = launcherRefusal(elements: elements, front: front) {
             return "The tap at (\(Int(point.x)), \(Int(point.y))) is on \(launcher), whose taps open apps "
@@ -71,7 +71,8 @@ enum BlockedAppTapGuard {
                 + "Open apps with launch_app. No input was sent."
         }
         for label in elements where label.text != CoreMLElementDetector.iconLabel && isOnIcon(point, of: label) {
-            if case .denied(let reason) = GateChecks.open(label.text.trimmingCharacters(in: .whitespaces), policy: policy) {
+            if case .denied(let reason) = GateChecks.open(
+                label.text.trimmingCharacters(in: .whitespaces), policy: policy, gate: gate) {
                 return "The tap at (\(Int(point.x)), \(Int(point.y))) lands on the '\(label.text)' icon. \(reason)"
             }
         }
@@ -105,12 +106,32 @@ enum BlockedAppTapGuard {
     /// list row can fire the row's full-swipe action, so the start is checked
     /// as a tap is. A stroke from the top or bottom edge can leave the app
     /// (Home, Notification Center), so the app in front is forgotten first.
-    static func strokeRefusal(from: CGPoint, ctx: TargetContext, policy: PermissionPolicy) -> String? {
+    /// `to`, when known, tells a full sideways swipe, which can clear a row.
+    static func strokeRefusal(
+        from: CGPoint, to: CGPoint? = nil, ctx: TargetContext, policy: PermissionPolicy
+    ) -> String? {
         if let height = ctx.bridge.getWindowInfo()?.size.height,
            Double(from.y) <= LookOnlyGuard.edgeBand || Double(from.y) >= Double(height) - LookOnlyGuard.edgeBand {
             FrontAppTracker.shared.forget()
         }
-        return refusal(at: from, ctx: ctx, policy: policy)
+        return refusal(target: .point(from), bridge: ctx.bridge, describer: ctx.ocrDescriber, policy: policy,
+                       stroke: Stroke(to: to))
+    }
+
+    /// The refusal for a touch that begins at `point`: it may end there as a
+    /// tap, so it is checked as one, or move from an edge and leave the app.
+    static func beginRefusal(at point: CGPoint, ctx: TargetContext, policy: PermissionPolicy) -> String? {
+        let refused = refusal(at: point, ctx: ctx, policy: policy)
+        if let height = ctx.bridge.getWindowInfo()?.size.height,
+           Double(point.y) <= LookOnlyGuard.edgeBand || Double(point.y) >= Double(height) - LookOnlyGuard.edgeBand {
+            FrontAppTracker.shared.forget()
+        }
+        return refused
+    }
+
+    /// A press that moves before it lifts, and where to when that is known.
+    struct Stroke {
+        let to: CGPoint?
     }
 
     /// What a tap aims at: a point, or the screen text a step names.
@@ -133,7 +154,8 @@ enum BlockedAppTapGuard {
     /// yes, and a control that changed meanwhile is not tapped.
     static func refusal(
         target: Target, bridge: any WindowBridging, describer: any ScreenDescribing,
-        policy: PermissionPolicy, front: FrontApp = FrontAppTracker.shared.current, gate: OwnerGate = .shared
+        policy: PermissionPolicy, front: FrontApp = FrontAppTracker.shared.current, gate: OwnerGate = .shared,
+        stroke: Stroke? = nil
     ) -> String? {
         let askFirst = front.askFirstWords(policy)
         var named: GuardedTap?
@@ -142,7 +164,8 @@ enum BlockedAppTapGuard {
                text: text, neverTap: policy.neverTapWords, askFirst: askFirst, app: front.name) {
             guard gate.isArmed else { return refused }
             named = GuardedTap(refusal: refused, question: GateChecks.wordQuestion(
-                text: text, word: NeverTapGuard.matchedWord(in: text, words: policy.neverTapWords), app: front.name))
+                texts: [text], words: NeverTapGuard.matchedWords(in: text, words: policy.neverTapWords + askFirst),
+                app: front.name), shown: [])
         }
         guard let size = bridge.getWindowInfo()?.size else { return named?.refusal }
         guard let screen = describer.describe() else { return unreadableRefusal(reason: "no frame was captured") }
@@ -152,43 +175,101 @@ enum BlockedAppTapGuard {
         }
         // A label that is not on the screen yet cannot be shown to the owner.
         guard let point = self.point(of: target, in: screen.elements) else { return named?.refusal }
-        let guarded = guardedTap(at: point, elements: screen.elements, size: size, policy: policy, front: front)
-        if let asked = guarded ?? named {
-            if let stopped = gate.stop(asked.refusal, asking: asked.question) { return stopped }
-            guard let again = describer.describe(), again.unfitForSafetyCheck == nil,
-                  !SecretScreenGuard.showsPasscodeKeypad(again.elements),
-                  self.point(of: target, in: again.elements) == point,
-                  guardedTap(at: point, elements: again.elements, size: size, policy: policy, front: front) == guarded
-            else { return changedRefusal }
+        let guarded = guardedTap(at: point, elements: screen.elements, size: size, policy: policy, front: front, stroke: stroke)
+        if let tap = guarded ?? named {
+            let before = gate.questionsAsked
+            if let stopped = gate.stop(tap.refusal, asking: tap.question) { return stopped }
+            // A standing yes took no time; a click did, so what he saw must still be there.
+            if gate.questionsAsked != before {
+                guard let again = safeRead(describer), let now = self.point(of: target, in: again),
+                      abs(now.x - point.x) <= samePlace, abs(now.y - point.y) <= samePlace,
+                      guardedTap(at: point, elements: again, size: size, policy: policy, front: front,
+                                 stroke: stroke)?.shown == guarded?.shown
+                else { return changedRefusal }
+            }
         }
         guard policy.restrictsApps || policy.hasGatedApps else { return nil }
-        return refusal(at: point, elements: screen.elements, windowHeight: Double(size.height), policy: policy, front: front)
+        let before = gate.questionsAsked
+        if let refused = refusal(at: point, elements: screen.elements, windowHeight: Double(size.height),
+                                 policy: policy, front: front, gate: gate) { return refused }
+        if gate.questionsAsked != before {
+            guard let again = safeRead(describer),
+                  iconNames(at: point, in: again) == iconNames(at: point, in: screen.elements)
+            else { return changedRefusal }
+        }
+        return nil
     }
 
-    /// A tap the owner is asked about: what refuses it without him, and the question.
-    struct GuardedTap: Equatable {
+    /// How far, in points, a control may move between two reads and be the same one.
+    static let samePlace: CGFloat = 8
+
+    /// The screen read again after a question, or nil when it is not fit to act on.
+    static func safeRead(_ describer: any ScreenDescribing) -> [TapPoint]? {
+        guard let screen = describer.describe(), screen.unfitForSafetyCheck == nil,
+              !SecretScreenGuard.showsPasscodeKeypad(screen.elements) else { return nil }
+        return screen.elements
+    }
+
+    /// The labels whose icon is under `point`.
+    static func iconNames(at point: CGPoint, in elements: [TapPoint]) -> [String] {
+        elements.filter { $0.text != CoreMLElementDetector.iconLabel && isOnIcon(point, of: $0) }
+            .map { AppNameKey.key($0.text) }.sorted()
+    }
+
+    /// A tap the owner is asked about: what refuses it without him, the
+    /// question, and the text that must still be there after his yes.
+    struct GuardedTap {
         let refusal: String
         let question: GateQuestion
+        let shown: [String]
     }
 
-    /// Why a tap at `point` on the screen `elements` show needs the owner: a
-    /// guarded word under it, or a control in a message app that may send. Nil when neither.
+    /// `text` as it is compared between two reads: any case, no spaces.
+    static func comparable(_ text: String) -> String {
+        text.lowercased().filter { !$0.isWhitespace }
+    }
+
+    /// Why a tap (or, with `stroke`, a press that moves) at `point` on the
+    /// screen `elements` show needs the owner: a possible send in a message app
+    /// first, since a draft may hold any word; then a full swipe over a row;
+    /// then every guarded word it may land on. Nil when none.
     static func guardedTap(
-        at point: CGPoint, elements: [TapPoint], size: CGSize, policy: PermissionPolicy, front: FrontApp
+        at point: CGPoint, elements: [TapPoint], size: CGSize, policy: PermissionPolicy, front: FrontApp,
+        stroke: Stroke? = nil
     ) -> GuardedTap? {
+        let row = GateChecks.inReadingOrder(elements)
+            .filter { abs($0.tapY - Double(point.y)) <= GateChecks.rowReach }.map(\.text)
+        if let app = front.name {
+            if stroke == nil, GateChecks.maySend(at: point, elements: elements, windowSize: size, front: front) {
+                let header = GateChecks.header(elements, windowHeight: Double(size.height)).map(\.text)
+                return GuardedTap(
+                    refusal: GateChecks.sendText(app: app),
+                    question: GateChecks.sendQuestion(
+                        app: app, at: point, elements: elements, windowHeight: Double(size.height)),
+                    shown: (header + row).map(comparable))
+            }
+            if let to = stroke?.to, GateChecks.maySwipeAway(from: point, to: to, width: size.width, front: front) {
+                return GuardedTap(
+                    refusal: "In \(app), a full sideways swipe can archive or delete a row, and only the owner "
+                        + "allows that. No input was sent. " + AgentInstruction.waitForUser,
+                    question: GateChecks.swipeQuestion(app: app, row: row.joined(separator: " ")),
+                    shown: row.map(comparable))
+            }
+        }
         let neverTap = policy.neverTapWords, askFirst = front.askFirstWords(policy)
-        for element in NeverTapGuard.candidates(at: point, in: elements) {
-            guard let reason = NeverTapGuard.refusal(
+        var reason: String?
+        var texts: [String] = [], words: [String] = []
+        for element in NeverTapGuard.candidates(at: point, in: elements) where !texts.contains(element.text) {
+            guard let refused = NeverTapGuard.refusal(
                 at: point, elements: [element], neverTap: neverTap, askFirst: askFirst, app: front.name)
             else { continue }
-            return GuardedTap(refusal: reason, question: GateChecks.wordQuestion(
-                text: element.text, word: NeverTapGuard.matchedWord(in: element.text, words: neverTap), app: front.name))
+            reason = reason ?? refused
+            texts.append(element.text)
+            words += NeverTapGuard.matchedWords(in: element.text, words: neverTap + askFirst)
         }
-        guard let app = front.name,
-              let reason = GateChecks.sendRefusal(at: point, elements: elements, windowSize: size, front: front)
-        else { return nil }
-        return GuardedTap(refusal: reason, question: GateChecks.sendQuestion(
-            app: app, at: point, elements: elements, windowHeight: Double(size.height)))
+        guard let reason else { return nil }
+        return GuardedTap(refusal: reason, question: GateChecks.wordQuestion(texts: texts, words: words, app: front.name),
+                          shown: texts.map(comparable))
     }
 
     /// Where a tap at `target` lands on the screen `elements` show, or nil when
@@ -236,7 +317,8 @@ enum BlockedAppTapGuard {
     /// Spotlight holds no query or every candidate may open. Return opens the
     /// top result whatever was typed, so every name it shows under is checked.
     static func refusedTopHit(
-        in elements: [TapPoint], windowHeight: Double, policy: PermissionPolicy
+        in elements: [TapPoint], windowHeight: Double, policy: PermissionPolicy,
+        gate: OwnerGate = .shared, asks: Bool = true
     ) -> (app: String, reason: String)? {
         guard policy.restrictsApps || policy.hasGatedApps else { return nil }
         let names = returnCandidates(in: elements, windowHeight: windowHeight)
@@ -247,7 +329,7 @@ enum BlockedAppTapGuard {
             return ("Spotlight's top result", "It could not be read, so it cannot be checked against blockedApps.")
         }
         for name in names {
-            if case .denied(let reason) = GateChecks.open(name, policy: policy) { return (name, reason) }
+            if case .denied(let reason) = GateChecks.open(name, policy: policy, gate: gate, asks: asks) { return (name, reason) }
         }
         return nil
     }
@@ -277,7 +359,7 @@ enum BlockedAppTapGuard {
     /// no window.
     static func keyInputRefusal(
         pressesReturn: Bool, bridge: any WindowBridging, describer: any ScreenDescribing,
-        policy: PermissionPolicy, typed: String? = nil,
+        policy: PermissionPolicy, typed: String? = nil, chord: [String] = [],
         front: FrontApp = FrontAppTracker.shared.current, gate: OwnerGate = .shared
     ) -> String? {
         guard let height = bridge.getWindowInfo()?.size.height else { return nil }
@@ -286,19 +368,27 @@ enum BlockedAppTapGuard {
         }
         if let reason = screen.unfitForSafetyCheck { return SecretScreenGuard.unreadableRefusal(reason: reason) }
         if SecretScreenGuard.showsSecretEntry(screen.elements) { return SecretScreenGuard.keyRefusal }
-        if pressesReturn, let app = front.name, PermissionPolicy.returnMaySend(app) {
+        if let app = front.name, PermissionPolicy.isMessageApp(app),
+           (pressesReturn && PermissionPolicy.returnMaySend(app)) || GateChecks.maySendChord(chord) {
             let question = GateChecks.sendQuestion(app: app, at: nil, elements: screen.elements,
                                                    windowHeight: Double(height), typed: typed)
             if let stopped = gate.stop(GateChecks.sendText(app: app), asking: question) { return stopped }
-            guard let again = describer.describe(), again.unfitForSafetyCheck == nil,
-                  !SecretScreenGuard.showsSecretEntry(again.elements),
-                  GateChecks.sendQuestion(app: app, at: nil, elements: again.elements,
-                                          windowHeight: Double(height), typed: typed) == question
-            else { return changedRefusal }
+            let who: ([TapPoint]) -> [String] = {
+                GateChecks.header($0, windowHeight: Double(height)).map { comparable($0.text) }
+            }
+            guard let again = safeRead(describer), !SecretScreenGuard.showsSecretEntry(again),
+                  who(again) == who(screen.elements) else { return changedRefusal }
         }
-        guard pressesReturn, policy.restrictsApps || policy.hasGatedApps,
-              let refused = refusedTopHit(in: screen.elements, windowHeight: Double(height), policy: policy)
-        else { return nil }
+        guard pressesReturn, policy.restrictsApps || policy.hasGatedApps else { return nil }
+        let before = gate.questionsAsked
+        guard let refused = refusedTopHit(in: screen.elements, windowHeight: Double(height), policy: policy, gate: gate)
+        else {
+            guard gate.questionsAsked != before else { return nil }
+            guard let again = safeRead(describer),
+                  returnCandidates(in: again, windowHeight: Double(height))
+                    == returnCandidates(in: screen.elements, windowHeight: Double(height)) else { return changedRefusal }
+            return nil
+        }
         return "Return would open Spotlight's top result, '\(refused.app)'. \(refused.reason) No input was sent."
     }
 

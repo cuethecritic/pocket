@@ -48,7 +48,7 @@ enum LookOnlyGuard {
     static func refusal(
         tool: String, arguments: [String: JSONValue], policy: PermissionPolicy, front: FrontApp
     ) -> String? {
-        guard policy.hasLookOnlyApps, sendsInput(tool), !leaveTools.contains(tool) else { return nil }
+        guard policy.needsFrontApp, sendsInput(tool), !leaveTools.contains(tool) else { return nil }
         if tool == "generate_skill" {
             guard let app = arguments["app_name"]?.asString() else { return nil }
             return policy.isLookOnly(app) ? lookOnlyRefusal(tool: tool, app: app) : nil
@@ -61,7 +61,7 @@ enum LookOnlyGuard {
             // action, so it may open any app: it needs a named app in front.
             return tool == "run_steps" ? sceneRefusal : nil
         case .unknown:
-            return "Pocket cannot tell which app is in front, and some apps are look-only, so '\(tool)' "
+            return "Pocket cannot tell which app is in front, and some apps are look-only or open only with the owner's yes, so '\(tool)' "
                 + "was not sent. Open the app to work in with launch_app first, or press_home: the Home "
                 + "Screen and its folders take input once Pocket reads them. No input was sent."
         }
@@ -82,16 +82,17 @@ enum LookOnlyGuard {
     }
 
     /// `refusal` for the app in front now, after asking the owner (`OwnerGate`):
-    /// his yes to a look-only app lasts the session, to an unknown screen one
-    /// input. A scene is never asked about: it sends inputs nobody checks.
+    /// his yes to a look-only app lasts the session. An unknown screen is not
+    /// asked about: launch_app names the app and brings it back where it was,
+    /// and then the questions can say what they are about.
     static func gatedRefusal(
         tool: String, arguments: [String: JSONValue], policy: PermissionPolicy,
         tracker: FrontAppTracker = .shared, gate: OwnerGate = .shared
     ) -> String? {
         let front = Self.front(for: tool, arguments: arguments, policy: policy, tracker: tracker)
         guard let refused = refusal(tool: tool, arguments: arguments, policy: policy, front: front) else { return nil }
-        guard refused != sceneRefusal, tool != "run_steps", tool != "generate_skill" else { return refused }
-        return gate.stop(refused, asking: GateChecks.lookOnlyQuestion(tool: tool, front: front))
+        guard let app = front.name, tool != "run_steps", tool != "generate_skill" else { return refused }
+        return gate.stop(refused, asking: GateChecks.lookOnlyQuestion(app: app))
     }
 
     /// The app in front for a call to `tool`: the named app, or, when none is
@@ -112,7 +113,7 @@ enum LookOnlyGuard {
 
     /// Whether `tool` needs the app in front named before it runs.
     static func waitsOnFrontApp(_ tool: String, policy: PermissionPolicy) -> Bool {
-        policy.hasLookOnlyApps && sendsInput(tool) && !leaveTools.contains(tool) && tool != "generate_skill"
+        policy.needsFrontApp && sendsInput(tool) && !leaveTools.contains(tool) && tool != "generate_skill"
     }
 
     /// Whether `tool` sends input to the phone: driving mode's measure, plus

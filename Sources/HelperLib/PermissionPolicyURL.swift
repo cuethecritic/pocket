@@ -37,16 +37,16 @@ extension PermissionPolicy {
         return candidate.lowercased()
     }
 
-    /// Whether `url` may be opened. Without `blockedApps` or driving mode any
+    /// Whether `url` may be opened. Without `blockedApps`, `gatedApps` or driving mode any
     /// URL may. With either, only a web page: any other scheme is a deep link
     /// that hands the phone to an app, which cannot be named here to check.
     /// Text with no scheme stays in Safari, which reads it as an address or a
     /// search.
     public func checkURLOpen(_ url: String) -> PermissionDecision {
-        guard restrictsApps else { return .allowed }
+        guard restrictsApps || hasGatedApps else { return .allowed }
         guard let scheme = Self.scheme(of: url), !Self.webSchemes.contains(scheme) else { return .allowed }
         return .denied(reason:
-            "'\(url)' is a link that opens an app, not a web page. While blockedApps or driving mode is set, "
+            "'\(url)' is a link that opens an app, not a web page. While blockedApps, gatedApps or driving mode is set, "
             + "open_url opens only http and https URLs: the app a link opens cannot be checked against those "
             + "lists. Open the app with launch_app instead. " + AgentInstruction.userDecides)
     }

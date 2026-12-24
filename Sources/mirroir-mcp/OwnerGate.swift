@@ -41,11 +41,13 @@ struct GateQuestion: Equatable, Sendable {
     static let quoteLimit = 300
 
     /// `text` from the screen, on one line, cut to length and in quotes, so it
-    /// cannot pass for Pocket's own words.
-    static func quoted(_ text: String) -> String {
+    /// cannot pass for Pocket's own words. `keepingEnd` cuts the front instead,
+    /// for text whose last lines are the ones that matter.
+    static func quoted(_ text: String, keepingEnd: Bool = false) -> String {
         let flat = text.components(separatedBy: .whitespacesAndNewlines.union(.controlCharacters))
             .filter { !$0.isEmpty }.joined(separator: " ").replacingOccurrences(of: "\"", with: "'")
-        return "\"" + (flat.count > quoteLimit ? flat.prefix(quoteLimit) + "…" : flat) + "\""
+        guard flat.count > quoteLimit else { return "\"" + flat + "\"" }
+        return "\"" + (keepingEnd ? "…" + String(flat.suffix(quoteLimit)) : String(flat.prefix(quoteLimit)) + "…") + "\""
     }
 }
 
@@ -74,6 +76,7 @@ final class OwnerGate: @unchecked Sendable {
     private var asker: (@Sendable (GateQuestion) -> GateAnswer)?
     private var grants: [String: Date] = [:]
     private var asking = false
+    private var asked = 0
     private let now: @Sendable () -> Date
 
     init(now: @escaping @Sendable () -> Date = { Date() }) {
@@ -98,6 +101,18 @@ final class OwnerGate: @unchecked Sendable {
         return asking
     }
 
+    /// How many questions were shown, so a caller can tell that time passed.
+    var questionsAsked: Int {
+        lock.lock(); defer { lock.unlock() }
+        return asked
+    }
+
+    /// Whether a standing yes covers `scope` now.
+    func holds(_ scope: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return grants[scope].map { $0 > now() } ?? false
+    }
+
     /// What every input answers while a question is on the screen.
     static let busyRefusal = "Pocket is asking the owner about another step on the Mac's screen, so nothing else "
         + "is sent until he answers. No input was sent. Retry after that call returns."
@@ -113,6 +128,7 @@ final class OwnerGate: @unchecked Sendable {
         }
         if asking { lock.unlock(); return Self.busyRefusal }
         asking = true
+        asked += 1
         lock.unlock()
         let answer = ask(question)
         lock.lock(); defer { lock.unlock() }

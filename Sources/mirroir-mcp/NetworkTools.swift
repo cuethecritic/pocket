@@ -68,8 +68,8 @@ extension MirroirMCP {
                     mode: mode, input: ctx.input, describer: ctx.ocrDescriber,
                     controlCenterDescriber: ctx.describer, menuBridge: menuBridge, settleUs: EnvConfig.stepSettlingDelayMs * 1000,
                     settingsRefusal: {
-                        guard case .denied(let reason) = policy.checkAppLaunch(
-                            NetworkToggle.settingsAppName) else { return nil }
+                        guard case .denied(let reason) = GateChecks.open(
+                            NetworkToggle.settingsAppName, policy: policy) else { return nil }
                         return reason
                     }
                 ) {

@@ -25,15 +25,23 @@ enum GateChecks {
     // MARK: - Opening an app
 
     /// Whether `app` may open: `policy`'s own check, then, for a gated app,
-    /// the owner's yes, which lasts the session.
-    static func open(_ app: String, policy: PermissionPolicy, gate: OwnerGate = .shared) -> PermissionDecision {
+    /// the owner's yes, which lasts the session. With `asks` false only a yes
+    /// already given counts: for a caller holding a screen that must not wait.
+    static func open(
+        _ app: String, policy: PermissionPolicy, gate: OwnerGate = .shared, asks: Bool = true
+    ) -> PermissionDecision {
         if case .denied(let reason) = policy.checkAppLaunch(app) { return .denied(reason: reason) }
         guard policy.isGated(app) else { return .allowed }
+        let scope = "open:" + AppNameKey.key(app)
+        guard asks else {
+            return gate.holds(scope) ? .allowed : .denied(reason:
+                "\(app) opens only after the owner allows it. Open it with launch_app under that name, which asks him.")
+        }
         let question = GateQuestion(
-            title: "Open \(app)?",
+            title: "Open an app?",
             detail: "Claude wants to open \(GateQuestion.quoted(app)) on your iPhone. "
                 + "Allow covers opening it for the rest of this session. Sending, paying and deleting still ask.",
-            grant: .init(scope: "open:" + AppNameKey.key(app), seconds: OwnerGate.sessionSeconds, byDefault: true))
+            grant: .init(scope: scope, seconds: OwnerGate.sessionSeconds, byDefault: true))
         let refusal = "\(app) opens only after the owner allows it on the Mac, and nothing here can ask him. "
             + "No input was sent. " + AgentInstruction.waitForUser
         if let stopped = gate.stop(refusal, asking: question) { return .denied(reason: stopped) }
@@ -45,49 +53,101 @@ enum GateChecks {
     /// The words a standing yes can cover, for one app and one hour.
     static let deleteWords: Set<String> = ["delete", "remove", "erase"]
 
-    /// The question for a tap `refusal` stops because its text holds a guarded word.
-    static func wordQuestion(text: String, word: String?, app: String?) -> GateQuestion {
+    /// Words that make a delete too big for a standing yes.
+    static let bigDeleteWords = ["account", "all", "everything"]
+
+    /// The question for a tap on a control showing `texts`, which hold the
+    /// guarded `words`. "Allow for Now" is offered only when every one of them
+    /// is a delete word and nothing says account or all.
+    static func wordQuestion(texts: [String], words: [String], app: String?) -> GateQuestion {
         let place = app.map { " in \($0)" } ?? ""
+        let onlyDeletes = !words.isEmpty && words.allSatisfy(deleteWords.contains)
+            && !texts.contains { NeverTapGuard.matchedWord(in: $0, words: bigDeleteWords) != nil }
         var grant: GateQuestion.Grant?
-        if let app, let word, deleteWords.contains(word) {
-            grant = .init(scope: "delete:" + AppNameKey.key(app), seconds: OwnerGate.forNowSeconds, byDefault: false)
-        }
+        if let app, onlyDeletes { grant = deleteGrant(app) }
         return GateQuestion(
-            title: "Tap \(GateQuestion.quoted(text))\(place)?",
-            detail: "Claude wants to tap this control on your iPhone."
+            title: "Tap a \(onlyDeletes ? "delete" : "guarded") button\(place)?",
+            detail: "Claude wants to tap \(GateQuestion.quoted(texts.joined(separator: " / "))) on your iPhone."
                 + (grant == nil ? "" : " Allow for Now covers deleting\(place) for one hour."),
             grant: grant)
     }
 
+    /// The standing yes for deletes in `app`.
+    static func deleteGrant(_ app: String) -> GateQuestion.Grant {
+        .init(scope: "delete:" + AppNameKey.key(app), seconds: OwnerGate.forNowSeconds, byDefault: false)
+    }
+
+    // MARK: - Swiping a row
+
+    /// How much of the window's width a sideways stroke crosses to count as a
+    /// full swipe, which archives or deletes a row with no button shown.
+    static let fullSwipeFraction = 0.4
+
+    /// A stroke starting this close to the left edge goes back, in points.
+    static let backGestureEdge = 30.0
+
+    /// Whether a stroke in message app `front` may archive or delete a row.
+    static func maySwipeAway(from: CGPoint, to: CGPoint, width: CGFloat, front: FrontApp) -> Bool {
+        guard let app = front.name, PermissionPolicy.isMessageApp(app) else { return false }
+        let across = abs(to.x - from.x), down = abs(to.y - from.y)
+        return across >= width * fullSwipeFraction && across > 2 * down && Double(from.x) > backGestureEdge
+    }
+
+    /// The question for a full swipe over the row showing `row`.
+    static func swipeQuestion(app: String, row: String) -> GateQuestion {
+        GateQuestion(
+            title: "Swipe a row away in \(app)?",
+            detail: "A full swipe can archive or delete it: \(GateQuestion.quoted(row)). "
+                + "Allow for Now covers deleting in \(app) for one hour.",
+            grant: deleteGrant(app))
+    }
+
     // MARK: - Sending a message
 
-    /// Top-left corner that holds a back button, as fractions of the window.
-    static let backCorner = CGSize(width: 0.25, height: 0.16)
+    /// Words on a button that sends.
+    static let sendWords = ["send"]
 
     /// How far from a text's center a tap is still on the text, in points.
     static let onTextReach = 14.0
+
+    /// Where a chat's send button sits: right of and below these fractions.
+    static let chatSendArea = CGPoint(x: 0.6, y: 0.3)
+
+    /// Where a mail's send button sits: right of and above these fractions.
+    static let mailSendArea = CGPoint(x: 0.7, y: 0.25)
+
+    /// Text only a mail being written shows.
+    static let composeMarks = ["cc/bcc", "subject"]
+
+    /// How far above or below the control its own row reaches, in points.
+    static let rowReach = 30.0
 
     /// How far above or below the control the message text is looked for, as a
     /// fraction of the window.
     static let messageReach = 0.25
 
-    /// The top part of the window that names the person or subject.
-    static let headerFraction = 0.25
+    /// The part of the window under the status bar that names the person or subject.
+    static let headerBand = 0.1...0.3
 
-    /// The refusal for a tap at `point` that may send a message: in a message
-    /// app, on a control that shows no text, outside the back button's corner.
-    static func sendRefusal(
-        at point: CGPoint, elements: [TapPoint], windowSize: CGSize, front: FrontApp
-    ) -> String? {
-        guard let app = front.name, PermissionPolicy.isMessageApp(app) else { return nil }
-        let inBackCorner = point.x < windowSize.width * backCorner.width
-            && point.y < windowSize.height * backCorner.height
-        if inBackCorner { return nil }
-        let onText = elements.contains {
-            $0.text != CoreMLElementDetector.iconLabel
+    /// Whether a tap at `point` in a message app may send: on a text holding a
+    /// send word, or on a control showing no readable text where that kind of
+    /// app has its send button (anywhere, while a mail is being written).
+    static func maySend(at point: CGPoint, elements: [TapPoint], windowSize: CGSize, front: FrontApp) -> Bool {
+        guard let app = front.name, PermissionPolicy.isMessageApp(app) else { return false }
+        let near = NeverTapGuard.candidates(at: point, in: elements)
+        if near.contains(where: { NeverTapGuard.matchedWord(in: $0.text, words: sendWords) != nil }) { return true }
+        let onText = near.contains {
+            $0.text.contains { $0.isLetter || $0.isNumber }
                 && abs($0.tapY - Double(point.y)) <= onTextReach && NeverTapGuard.horizontalGap(point, $0) == 0
         }
-        return onText ? nil : sendText(app: app)
+        if onText { return false }
+        let x = point.x / max(windowSize.width, 1), y = point.y / max(windowSize.height, 1)
+        guard AppNameKey.contains(PermissionPolicy.mailApps, app) else { return x >= chatSendArea.x && y >= chatSendArea.y }
+        if x >= mailSendArea.x, y <= mailSendArea.y { return true }
+        return x > 1 - mailSendArea.x && elements.contains { element in
+            let text = SystemPhrases.fold(element.text)
+            return composeMarks.contains { text.hasPrefix($0) }
+        }
     }
 
     /// What a possible send says when it cannot be asked.
@@ -96,41 +156,63 @@ enum GateChecks {
             + "Show him the message and who it goes to, and ask him to send it."
     }
 
+    /// The text that names who a message goes to: the top of the screen,
+    /// without the status bar.
+    static func header(_ elements: [TapPoint], windowHeight: Double) -> [TapPoint] {
+        inReadingOrder(elements).filter { headerBand.contains($0.tapY / max(windowHeight, 1)) }
+    }
+
+    /// `elements` with text, top to bottom and left to right.
+    static func inReadingOrder(_ elements: [TapPoint]) -> [TapPoint] {
+        elements.filter { $0.text != CoreMLElementDetector.iconLabel }
+            .sorted { $0.tapY == $1.tapY ? $0.tapX < $1.tapX : $0.tapY < $1.tapY }
+    }
+
     /// The question for a possible send: who is at the top of the screen, and
-    /// the text around the control (or all of it, for Return).
+    /// the text around the control (all of it, for a key). Lower down on the
+    /// screen the draft is the last text, so a long thread is cut at its start.
     static func sendQuestion(
         app: String, at point: CGPoint?, elements: [TapPoint], windowHeight: Double, typed: String? = nil
     ) -> GateQuestion {
-        let texts = elements.filter { $0.text != CoreMLElementDetector.iconLabel }
-            .sorted { ($0.tapY, $0.tapX) < ($1.tapY, $1.tapX) }
-        let headerEnd = windowHeight * headerFraction
-        let header = texts.filter { $0.tapY <= headerEnd && !LandmarkPicker.isTimePattern($0.text) }
-        let body = texts.filter { text in
+        let headerEnd = windowHeight * headerBand.upperBound
+        let atTop = point.map { Double($0.y) <= headerEnd } ?? false
+        let body = inReadingOrder(elements).filter { text in
             guard text.tapY > headerEnd else { return false }
-            guard let point, Double(point.y) > headerEnd else { return true }
+            guard let point, !atTop else { return true }
             return abs(text.tapY - Double(point.y)) <= windowHeight * messageReach
         }
-        let line: ([TapPoint]) -> String = { GateQuestion.quoted($0.map(\.text).joined(separator: " ")) }
+        let line: ([TapPoint]) -> String = { $0.map(\.text).joined(separator: " ") }
         return GateQuestion(
             title: "Send in \(app)?",
             detail: "This may send a message."
-                + (typed.map { "\nClaude types: \(GateQuestion.quoted($0))" } ?? "") + "\nTop of the screen: \(line(header))\nNear the button: \(line(body))")
+                + (typed.map { "\nClaude types: \(GateQuestion.quoted($0))" } ?? "")
+                + "\nTop of the screen: \(GateQuestion.quoted(line(header(elements, windowHeight: windowHeight))))"
+                + "\nMessage area: \(GateQuestion.quoted(line(body), keepingEnd: !atTop))")
+    }
+
+    /// Keys that, with Command, only edit, move or go Home; any other Command
+    /// combination in a message app may be its send shortcut.
+    static let safeCommandKeys: Set<String> = [
+        "a", "b", "c", "i", "u", "v", "x", "z", "h", "1", "2", "3", "left", "right", "up", "down",
+        "shift", "option", "alt", "command", "cmd",
+    ]
+
+    /// Whether `keys` pressed together may be a send shortcut.
+    static func maySendChord(_ keys: [String]) -> Bool {
+        let names = keys.map { $0.lowercased() }
+        guard names.contains("command") || names.contains("cmd") || names.contains("control") || names.contains("ctrl")
+        else { return false }
+        return !names.allSatisfy(safeCommandKeys.contains)
     }
 
     // MARK: - Look-only apps
 
-    /// The question for input `LookOnlyGuard` refuses, with `front` in front.
-    static func lookOnlyQuestion(tool: String, front: FrontApp) -> GateQuestion {
-        guard let app = front.name else {
-            return GateQuestion(
-                title: "Let Claude use this screen?",
-                detail: "Pocket can't tell which app is open on your iPhone. Claude wants to send one "
-                    + "input there (\(tool)). Check the phone's window first.")
-        }
-        return GateQuestion(
-            title: "Let Claude tap in \(app)?",
-            detail: "\(app) is look-only. Allow lets Claude tap, type and swipe there for the rest of this "
-                + "session. Paying, sending and deleting still ask.",
+    /// The question for the first input in look-only `app`.
+    static func lookOnlyQuestion(app: String) -> GateQuestion {
+        GateQuestion(
+            title: "Let Claude tap in a look-only app?",
+            detail: "Claude wants to tap, type or swipe in \(GateQuestion.quoted(app)). Allow covers the rest of "
+                + "this session. Paying, sending and deleting still ask.",
             grant: .init(scope: "input:" + AppNameKey.key(app), seconds: OwnerGate.sessionSeconds, byDefault: true))
     }
 }

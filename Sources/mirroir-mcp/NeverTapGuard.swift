@@ -59,6 +59,11 @@ enum NeverTapGuard {
         return nil
     }
 
+    /// Every one of `words` that `text` holds.
+    static func matchedWords(in text: String, words: [String]) -> [String] {
+        words.filter { matchedWord(in: text, words: [$0]) != nil }
+    }
+
     /// How far `point` is, across, from `element`'s text: 0 inside it.
     static func horizontalGap(_ point: CGPoint, _ element: TapPoint) -> Double {
         let halfWidth = (element.width ?? Double(element.text.count) * pointsPerCharacter) / 2

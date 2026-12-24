@@ -162,7 +162,7 @@ extension InputSimulation {
         // a partial name.
         if let policy = launchPolicy, let height = bridge.getWindowInfo()?.size.height,
            let refused = BlockedAppTapGuard.refusedTopHit(
-               in: results, windowHeight: Double(height), policy: policy) {
+               in: results, windowHeight: Double(height), policy: policy, asks: false) {
             DebugLog.log("launchApp", "top hit '\(refused.app)' refused for '\(name)'")
             _ = menuBridge.triggerMenuAction(menu: "View", item: "Spotlight")
             return "Spotlight's top result for '\(name)' is '\(refused.app)', so Return was not pressed. "

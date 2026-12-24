@@ -87,7 +87,7 @@ extension MirroirMCP {
 
                 // A begin and an end on an icon open its app, as a tap does.
                 if case .begin(let x, let y) = command,
-                   let refusal = BlockedAppTapGuard.refusal(at: CGPoint(x: x, y: y), ctx: ctx, policy: policy) {
+                   let refusal = BlockedAppTapGuard.beginRefusal(at: CGPoint(x: x, y: y), ctx: ctx, policy: policy) {
                     return .error(refusal)
                 }
                 switch ctx.input.touch(command) {

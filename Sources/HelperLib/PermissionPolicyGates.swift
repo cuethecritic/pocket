@@ -26,11 +26,12 @@ extension PermissionPolicy {
         "Messages", "Mail", "Gmail", "Outlook", "WhatsApp", "Messenger", "Telegram", "Signal", "Slack",
     ]
 
-    /// Message apps where Return only starts a new line.
-    public static let returnTypesALine = ["Mail", "Gmail", "Outlook"]
-
     /// Whether any app is gated, so a tap on an app's icon must be checked.
     public var hasGatedApps: Bool { !(config?.gatedApps ?? []).isEmpty }
+
+    /// Whether input waits until the app in front is known: a look-only app may
+    /// be there, or a gated one the owner was not asked about.
+    public var needsFrontApp: Bool { hasLookOnlyApps || hasGatedApps }
 
     /// Whether opening `app` asks the owner first. A name close to a listed
     /// one counts: erring toward "gated" only asks one question more.
@@ -38,14 +39,17 @@ extension PermissionPolicy {
         (config?.gatedApps ?? []).contains { Self.appNamesClose($0, app) }
     }
 
+    /// Message apps that send from the top right of a compose sheet.
+    public static let mailApps = ["Mail", "Gmail", "Outlook"]
+
     /// Whether `app` is a message app.
     public static func isMessageApp(_ app: String) -> Bool {
         messageApps.contains { appNamesClose($0, app) }
     }
 
-    /// Whether Return in `app` may send what was typed.
+    /// Whether Return in `app` may send what was typed. In a mail app it starts a line.
     public static func returnMaySend(_ app: String) -> Bool {
-        isMessageApp(app) && !AppNameKey.contains(returnTypesALine, app)
+        isMessageApp(app) && !AppNameKey.contains(mailApps, app)
     }
 
     /// Whether two app names could open the same app from Spotlight: the same
