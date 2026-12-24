@@ -115,6 +115,7 @@ Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for 
 
 | Date | What changed | By |
 | --- | --- | --- |
+| 24 Dec 2026 | First phone test of Home Screen input (build of d9742e2): opened a folder and turned three of its nine pages. Refused on page 4, wrongly: the text drawn inside one icon (x 267) sat 21 points from its own shifted label (x 246; iOS puts a cloud before the name of an offloaded app), one past the 20-point column band, so it counted as a fourth column. To fix with a test on this layout. Also seen: one tap on a folder icon was accepted but did not open it; a tap on its label did. A new build loses Screen Recording and Accessibility, since builds have no fixed signing identity; pocket-setup must keep its first config backup. | Claude |
 | 24 Dec 2026 | Home Screen input shipped to main (Cue: "yes"). Not yet tried on his phone. | Cue, with Claude |
 | 24 Dec 2026 | Home Screen recognition green in CI (run 51632897784): XCTest 4,828 of 4,828, swift-testing 371 of 371. Attack-pass fixes in (2 blockers, 2 majors, 2 minors). Waiting on Cue's "ship". | Claude |
 | 24 Dec 2026 | Home Screen recognition built on branch pocket-home-screen (Cue: "yes"): swipes and taps on the Home Screen and its folders while look-only apps are set. Waiting on CI and Cue's "ship". | Claude |
