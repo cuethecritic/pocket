@@ -13,17 +13,18 @@
  * License for the specific language governing permissions and limitations under
  * the License.
  */
-// ABOUTME: Asks the npm registry for the newest mirroir-mcp and says when this binary is behind; status and check_health ask once a day.
-// ABOUTME: Cached in ~/.mirroir-mcp, two-second timeout, off with updateCheck=false; doctor always asks the registry itself.
+// ABOUTME: Version check. The npm registry holds upstream mirroir-mcp, not Pocket, so Pocket's status, check_health and doctor never ask it.
+// ABOUTME: Doctor names where Pocket builds come from instead; the registry helpers stay for upstream's code and tests.
 
 import Foundation
 import HelperLib
 
-/// A check for a newer release. The answer is cached so that status and
-/// check_health never wait on the network more than once in 24 hours, and a
-/// failed lookup is cached too: an offline Mac is asked again the next day,
-/// not on every call. Doctor is run on purpose to diagnose an install, so it
-/// asks the registry every time rather than repeat a day-old answer.
+/// Version checks. Pocket makes no network lookup: upstream publishes to the
+/// npm registry, and its newest version says nothing about Pocket, so
+/// `liveNotice` is always nil and `doctorCheck()` says where Pocket builds come
+/// from. The comparison, notice and cache helpers below are upstream's,
+/// kept pure and tested so an upstream merge applies cleanly; nothing in
+/// Pocket feeds them a registry answer.
 enum UpdateCheck {
 
     /// Whether a lookup may answer from a cache younger than `cacheLifetime`.
@@ -36,12 +37,6 @@ enum UpdateCheck {
 
     /// How long a lookup, successful or not, is reused.
     static let cacheLifetime: TimeInterval = 24 * 60 * 60
-
-    /// How long to wait on the registry.
-    static let timeoutSeconds: TimeInterval = 2
-
-    /// Where the newest published version is read.
-    static let registryURL = URL(string: "https://registry.npmjs.org/mirroir-mcp/latest")
 
     /// The last lookup: when it ran and what it found (nil when it failed).
     struct Cache: Codable, Equatable {
@@ -84,25 +79,23 @@ enum UpdateCheck {
         return fresh.latest
     }
 
-    /// The notice for this binary, or nil when it is current, the check is
-    /// off, or the registry could not be reached.
-    static func liveNotice() -> String? {
-        guard EnvConfig.updateCheck else { return nil }
-        return notice(current: MirroirVersion.current, latest: liveLatest(policy: .reuse))
-    }
+    /// Where Pocket's builds come from, said wherever upstream would point at npm.
+    static let pocketBuildsSource = "Pocket builds come from the Pocket build workflow in cuethecritic/pocket "
+        + "(docs/install-pocket.md#updating); the npm registry holds upstream mirroir-mcp, which has none of Pocket's guards"
 
-    /// The registry's newest version under `policy`, or nil when it could not
-    /// be reached. Callers check `EnvConfig.updateCheck` first.
-    static func liveLatest(policy: CachePolicy) -> String? {
-        latest(now: Date(), policy: policy, cache: readCache(), fetch: fetchLatest, store: writeCache)
+    /// The notice for this binary: always nil for Pocket. The registry's newest
+    /// version is upstream's, so comparing against it would tell Cue to replace
+    /// Pocket with upstream.
+    static func liveNotice() -> String? {
+        nil
     }
 
     // MARK: - Doctor
 
-    /// Doctor's version check: the registry asked just now, never a cached answer.
+    /// Doctor's version check for Pocket: no registry lookup, just where newer builds are.
     static func doctorCheck() -> DoctorCheck {
-        let enabled = EnvConfig.updateCheck
-        return doctorCheck(enabled: enabled, latest: enabled ? liveLatest(policy: .refresh) : nil)
+        DoctorCheck(name: "Pocket version", status: .passed,
+                    detail: "\(MirroirVersion.current). \(pocketBuildsSource).", fixHint: nil)
     }
 
     /// Whether a newer release is published, from the registry's answer just
@@ -122,50 +115,5 @@ enum UpdateCheck {
             return DoctorCheck(name: name, status: .passed, detail: "\(current) (latest release)", fixHint: nil)
         }
         return DoctorCheck(name: name, status: .warned, detail: notice, fixHint: "Run `mirroir-mcp update`.")
-    }
-
-    // MARK: - Live sources
-
-    private static var cachePath: String {
-        (PermissionPolicy.globalConfigDir as NSString).appendingPathComponent("update-check.json")
-    }
-
-    private static func readCache() -> Cache? {
-        guard let data = FileManager.default.contents(atPath: cachePath) else { return nil }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try? decoder.decode(Cache.self, from: data)
-    }
-
-    private static func writeCache(_ cache: Cache) {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(cache) else { return }
-        let directory = (cachePath as NSString).deletingLastPathComponent
-        try? FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
-        FileManager.default.createFile(atPath: cachePath, contents: data)
-    }
-
-    /// The registry's `latest` version, or nil on any failure or after the timeout.
-    private static func fetchLatest() -> String? {
-        guard let url = registryURL else { return nil }
-        var request = URLRequest(url: url, timeoutInterval: timeoutSeconds)
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let done = DispatchSemaphore(value: 0)
-        nonisolated(unsafe) var found: String?
-        let task = URLSession.shared.dataTask(with: request) { data, _, _ in
-            if let data,
-               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let version = object["version"] as? String {
-                found = version
-            }
-            done.signal()
-        }
-        task.resume()
-        guard done.wait(timeout: .now() + timeoutSeconds) == .success else {
-            task.cancel()
-            return nil
-        }
-        return found
     }
 }

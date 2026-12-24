@@ -154,4 +154,20 @@ final class UpdateCheckTests: XCTestCase {
         XCTAssertEqual(off.status, .passed)
         XCTAssertEqual(off.detail, "0.50.1 (check off)")
     }
+
+    // MARK: - Pocket never points at upstream
+
+    func testPocketNeverSaysToUpdateToUpstream() {
+        XCTAssertNil(UpdateCheck.liveNotice(),
+                     "npm holds upstream mirroir-mcp; a notice would tell Cue to replace Pocket with it")
+    }
+
+    func testPocketDoctorNamesPocketBuildsAndPasses() {
+        let check = UpdateCheck.doctorCheck()
+        XCTAssertEqual(check.status, .passed)
+        XCTAssertEqual(check.name, "Pocket version")
+        XCTAssertTrue(check.detail.contains("cuethecritic/pocket"))
+        XCTAssertFalse(check.detail.contains("is available"))
+        XCTAssertNil(check.fixHint)
+    }
 }
