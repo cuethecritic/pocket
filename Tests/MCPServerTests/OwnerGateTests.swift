@@ -72,12 +72,34 @@ final class OwnerGateTests: XCTestCase {
         XCTAssertTrue(Owner().gate(.noAnswer).stop("no", asking: question)?.contains("no answer") == true)
     }
 
-    func testTheBoxDeclinesOnReturnTimeoutAndError() {
-        XCTAssertEqual(OwnerGateDialog.answer(status: 0, response: 0), .decline, "the default button is Don't Allow")
-        XCTAssertEqual(OwnerGateDialog.answer(status: 0, response: 1), .allow)
-        XCTAssertEqual(OwnerGateDialog.answer(status: 0, response: 2), .allowForNow)
-        XCTAssertEqual(OwnerGateDialog.answer(status: 0, response: 3), .noAnswer)
-        XCTAssertEqual(OwnerGateDialog.answer(status: -1, response: 1), .noAnswer)
+    /// Found on Cue's Mac: input went through with no box seen. Only a named
+    /// button, clicked at a person's pace, is a yes.
+    func testOnlyANamedButtonIsAnAnswer() {
+        func read(_ text: String, status: Int32 = 0, after seconds: TimeInterval = 5) -> GateAnswer {
+            OwnerGateDialog.answer(.exited(status: status, stdout: Data(text.utf8), stderr: Data()), after: seconds)
+        }
+        XCTAssertEqual(read("Don't Allow|false\n"), .decline)
+        XCTAssertEqual(read("Allow|false\n"), .allow)
+        XCTAssertEqual(read("Allow for Now|false\n"), .allowForNow)
+        for text in ["", "|true", "Allow|true", "Allow", "1", "0", "Allow|false extra"] {
+            XCTAssertEqual(read(text), .noAnswer, text)
+        }
+        XCTAssertEqual(read("Allow|false", status: 1), .noAnswer)
+        XCTAssertEqual(read("Allow|false", after: 0.1), .noAnswer, "too quick to be read")
+        XCTAssertEqual(read("Allow for Now|false", after: 0.1), .noAnswer)
+        XCTAssertEqual(OwnerGateDialog.answer(.timedOut, after: 50), .noAnswer)
+        XCTAssertEqual(OwnerGateDialog.answer(.cannotStart("x"), after: 5), .noAnswer)
+    }
+
+    /// The real box, with nobody there to click it.
+    func testTheRealBoxWaitsAndThenIsNoAnswer() {
+        let grant = GateQuestion.Grant(scope: "s", seconds: 1, byDefault: false)
+        for question in [GateQuestion(title: "Test \"quoted\"?", detail: "It's a test.\nSecond line"),
+                         GateQuestion(title: "Test?", detail: "three buttons", grant: grant)] {
+            let start = Date()
+            XCTAssertEqual(OwnerGateDialog.ask(question, waiting: 3), .noAnswer)
+            XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(start), 2.5, "the box was up")
+        }
     }
 
     func testNoInputIsSentWhileAQuestionIsOpen() {

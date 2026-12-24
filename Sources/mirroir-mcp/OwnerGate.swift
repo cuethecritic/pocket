@@ -16,7 +16,6 @@
 // ABOUTME: Asks the owner on the Mac's screen before an input a guard would refuse; only his click there lets it through.
 // ABOUTME: With no asker set (tests, serve) every gate is the refusal it stands behind. See docs/POCKET-GATES.md.
 
-import CoreFoundation
 import Foundation
 import HelperLib
 
@@ -130,7 +129,11 @@ final class OwnerGate: @unchecked Sendable {
         asking = true
         asked += 1
         lock.unlock()
+        let start = Date()
         let answer = ask(question)
+        // The title is Pocket's own words, so no screen text reaches the log.
+        DebugLog.persist("gate", "\(question.title) -> \(answer) after "
+            + String(format: "%.1f", Date().timeIntervalSince(start)) + "s")
         lock.lock(); defer { lock.unlock() }
         asking = false
         switch answer {
@@ -150,39 +153,73 @@ final class OwnerGate: @unchecked Sendable {
     }
 }
 
-/// The box on the Mac's screen.
+/// The box on the Mac's screen, shown by `osascript`'s `display dialog`.
+///
+/// An answer counts only when the box names the button that was clicked. The
+/// first version used `CFUserNotificationDisplayAlert`, whose answer is a
+/// number: on Cue's Mac (macOS 15.8.4, 24 Dec 2026) input went through with no
+/// box seen, so a number alone is not taken as his click.
 enum OwnerGateDialog {
 
     /// How long the box waits. Shorter than the minute some clients give a call.
     static let timeoutSeconds: TimeInterval = 45
 
-    /// `CFUserNotificationDisplayAlert`'s caution level and the answers in its
-    /// low two bits: the default button, the alternate and the other one. The
-    /// fourth value is a cancel or a timeout.
-    static let cautionLevel: CFOptionFlags = 2
-    static let answerMask: CFOptionFlags = 3
+    /// How much longer than the box `osascript` itself may run.
+    static let graceSeconds: TimeInterval = 5
 
-    /// The answer for a returned status and response. Don't allow is the
-    /// default button, so Return declines.
-    static func answer(status: Int32, response: CFOptionFlags) -> GateAnswer {
-        guard status == 0 else { return .noAnswer }
-        switch response & answerMask {
-        case 0: return .decline
-        case 1: return .allow
-        case 2: return .allowForNow
+    /// A yes quicker than this was not read by a person.
+    static let quickestYes: TimeInterval = 0.7
+
+    static let declineButton = "Don't Allow"
+    static let allowButton = "Allow"
+    static let forNowButton = "Allow for Now"
+
+    /// A fixed script: the title, the text, the seconds and the third button
+    /// (or nothing) are its arguments, so no text of theirs is run as script.
+    /// Don't Allow is the default button, so Return declines.
+    static let script = """
+        on run argv
+        set choices to {"Allow", "Don't Allow"}
+        if (item 4 of argv) is not "" then set choices to {item 4 of argv} & choices
+        tell current application to activate
+        set r to display dialog (item 2 of argv) with title (item 1 of argv) buttons choices \
+        default button "Don't Allow" with icon caution giving up after ((item 3 of argv) as integer)
+        return (button returned of r) & "|" & (gave up of r)
+        end run
+        """
+
+    /// The answer for what `osascript` returned after `seconds`. Anything but
+    /// a named button with no give-up is no answer, and so is a yes no person
+    /// could have read.
+    static func answer(_ outcome: ChildProcess.Outcome, after seconds: TimeInterval) -> GateAnswer {
+        guard case .exited(status: 0, let stdout, _) = outcome else { return .noAnswer }
+        let answer: GateAnswer
+        switch String(decoding: stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) {
+        case declineButton + "|false": return .decline
+        case allowButton + "|false": answer = .allow
+        case forNowButton + "|false": answer = .allowForNow
         default: return .noAnswer
         }
+        return seconds >= quickestYes ? answer : .noAnswer
     }
 
     /// Show `question` and wait for a click.
     static func ask(_ question: GateQuestion) -> GateAnswer {
+        ask(question, waiting: timeoutSeconds)
+    }
+
+    /// `ask`, giving up after `seconds`.
+    static func ask(_ question: GateQuestion, waiting seconds: TimeInterval) -> GateAnswer {
         let offersForNow = question.grant.map { !$0.byDefault } ?? false
-        var response: CFOptionFlags = answerMask
-        let status = CFUserNotificationDisplayAlert(
-            timeoutSeconds, cautionLevel, nil, nil, nil,
-            ("Pocket: " + question.title) as CFString, question.detail as CFString,
-            "Don't Allow" as CFString, "Allow" as CFString,
-            offersForNow ? "Allow for Now" as CFString : nil, &response)
-        return answer(status: status, response: response)
+        let start = Date()
+        let outcome = ChildProcess.run(
+            executable: OsascriptNotifier.osascript,
+            arguments: ["-e", script, "Pocket: " + question.title, question.detail, String(Int(seconds)),
+                        offersForNow ? forNowButton : ""],
+            timeoutSeconds: Int(seconds + graceSeconds))
+        if case .exited(status: 0, _, _) = outcome {} else {
+            DebugLog.persist("gate", "the box could not be shown: \(outcome)")
+        }
+        return answer(outcome, after: Date().timeIntervalSince(start))
     }
 }
