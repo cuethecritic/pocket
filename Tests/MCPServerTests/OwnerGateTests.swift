@@ -391,6 +391,35 @@ final class OwnerGateTests: XCTestCase {
         XCTAssertTrue(question.detail.contains("the draft"))
     }
 
+    /// On Cue's phone the Finance folder asked, one letter from Binance.
+    func testAFolderAsksNothingAndTheAppInsideDoes() {
+        let policy = PermissionPolicy(skipPermissions: false, config: PermissionConfig(
+            allow: ["*"], gatedApps: ["Binance"]))
+        let height = Double(size.height)
+        let home = [el("Finance", 59, 255), el("Binance", 174, 255), el("Q Search", 176, height * 0.82)]
+        let owner = Owner()
+        let gate = owner.gate(.allow)
+        let open: (Double) -> String? = { x in
+            BlockedAppTapGuard.refusal(at: CGPoint(x: x, y: 250), elements: home, windowHeight: height,
+                                       policy: policy, gate: gate)
+        }
+        XCTAssertNil(open(59))
+        XCTAssertTrue(owner.questions.isEmpty)
+        XCTAssertNil(open(174))
+        XCTAssertEqual(owner.questions.count, 1)
+    }
+
+    func testShortNamesDoNotGateOtherApps() {
+        let policy = PermissionPolicy(skipPermissions: false, config: PermissionConfig(
+            allow: ["*"], gatedApps: ["Chime", "Dave", "Self", "Zip", "IRS", "Found", "Binance US", "Mail"]))
+        for app in ["Chrome", "Waze", "Yelp", "Zipcar", "First Watch", "Food", "Weather"] {
+            XCTAssertFalse(policy.isGated(app), app)
+        }
+        for app in ["chime", "Dave", "Zip", "IRS", "Binance....", "Mai1", "Hotmail"] {
+            XCTAssertTrue(policy.isGated(app), app)
+        }
+    }
+
     // MARK: - Look-only apps
 
     func testALookOnlyAppAsksOnceAndAnUnknownScreenIsRefused() {

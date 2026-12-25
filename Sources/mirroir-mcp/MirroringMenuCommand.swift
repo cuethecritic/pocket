@@ -111,8 +111,11 @@ enum MirroringMenuCommand: String, CaseIterable {
             guard let after = describer.describe(settleTimeoutUs: EnvConfig.frameSettleTimeoutUs)?.elements else {
                 return .reached
             }
-            if SpotlightDetector.isHomeScreenVisible(elements: after, windowHeight: height) { return .reached }
+            // The search bar can sit over a Home Screen that still reads.
             spotlightShows = SpotlightDetector.isSpotlightVisible(elements: after)
+            if !spotlightShows, SpotlightDetector.isHomeScreenVisible(elements: after, windowHeight: height) {
+                return .reached
+            }
             if !spotlightShows {
                 guard let previous = before, StructuralFingerprint.areEquivalent(previous, after) else {
                     return .reached

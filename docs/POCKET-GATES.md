@@ -36,7 +36,9 @@ The same agent then checked the fixes and found more, also fixed before shipping
 
 ## First run on Cue's Mac (24 Dec 2026)
 
-The shipped version let `launch_app` through twice with no box seen (nothing opened: Spotlight did not come up). It read a number from `CFUserNotificationDisplayAlert`; the same build waited and refused correctly on a CI Mac, so why his Mac answered is not known. The box now comes from `display dialog` and only a named button counts. A test shows the real box in CI. The gate is trusted only after the box has been seen, declined and left unanswered on his Mac.
+The shipped version let `launch_app` through twice with no box seen (nothing opened: Spotlight did not come up). It read a number from `CFUserNotificationDisplayAlert`; the same build waited and refused correctly on a CI Mac, so why his Mac answered is not known. The box now comes from `display dialog` and only a named button counts. A test shows the real box in CI. The gate was to be trusted only after all three answers worked on his Mac; they did the same evening (Allow, Don't Allow, and 45 seconds with no answer), and the log agreed each time.
+
+The same run showed two smaller faults, fixed on branch search-bar: the phone's English search bar was not recognized, so no app opened by name; and the Finance folder asked, being one letter from Binance. Gated names now match one letter off, and names of three letters only exactly.
 
 ## Limits
 

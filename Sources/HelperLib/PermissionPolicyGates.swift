@@ -33,10 +33,30 @@ extension PermissionPolicy {
     /// be there, or a gated one the owner was not asked about.
     public var needsFrontApp: Bool { hasLookOnlyApps || hasGatedApps }
 
-    /// Whether opening `app` asks the owner first. A name close to a listed
-    /// one counts: erring toward "gated" only asks one question more.
+    /// Whether opening `app` asks the owner first: a listed name, one holding
+    /// the other, or one letter apart. Closer than `appNamesClose`, or short
+    /// names ask for unrelated apps ("Chime" for Chrome). A name typed further
+    /// off is still caught: `launch_app` checks the top result's own name.
     public func isGated(_ app: String) -> Bool {
-        (config?.gatedApps ?? []).contains { Self.appNamesClose($0, app) }
+        let key = AppNameKey.key(app)
+        return (config?.gatedApps ?? []).contains { listed in
+            let other = AppNameKey.key(listed), shorter = min(key.count, other.count)
+            if key == other { return !key.isEmpty }
+            guard shorter >= Self.shortestLooseName else { return false }
+            return key.contains(other) || other.contains(key) || Self.editDistance(Array(key), Array(other)) <= 1
+        }
+    }
+
+    /// Fewest letters of a name that is matched loosely; "IRS" and "Zip" match only themselves.
+    static let shortestLooseName = 4
+
+    /// Home Screen folder names one letter from an app's ("Finance", "Binance").
+    static let folderNames = ["Finance"]
+
+    /// Whether a Home Screen label names a folder, which opens no app. A name
+    /// the owner listed himself is never one.
+    public func isFolder(_ label: String) -> Bool {
+        AppNameKey.contains(Self.folderNames, label) && !AppNameKey.contains(config?.gatedApps ?? [], label)
     }
 
     /// Message apps that send from the top right of a compose sheet.

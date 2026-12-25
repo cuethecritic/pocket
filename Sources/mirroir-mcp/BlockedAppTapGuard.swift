@@ -71,6 +71,7 @@ enum BlockedAppTapGuard {
                 + "Open apps with launch_app. No input was sent."
         }
         for label in elements where label.text != CoreMLElementDetector.iconLabel && isOnIcon(point, of: label) {
+            if home, policy.isFolder(label.text), case .allowed = policy.checkAppLaunch(label.text) { continue }
             if case .denied(let reason) = GateChecks.open(
                 label.text.trimmingCharacters(in: .whitespaces), policy: policy, gate: gate) {
                 return "The tap at (\(Int(point.x)), \(Int(point.y))) lands on the '\(label.text)' icon. \(reason)"

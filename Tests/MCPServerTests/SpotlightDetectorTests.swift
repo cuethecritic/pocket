@@ -251,6 +251,23 @@ final class SpotlightDetectorTests: XCTestCase {
                        "the Home Screen's search pill is not Spotlight")
     }
 
+    /// Read on Cue's iPhone, 24 Dec 2026: the bar sits over a Home Screen that still reads.
+    func testTheEnglishSearchBarOverTheHomeScreenIsSpotlight() {
+        let home = [TapPoint(text: "Finance", tapX: 59, tapY: 255, confidence: 0.9),
+                    TapPoint(text: "Q Search", tapX: 176, tapY: 635, confidence: 0.9)]
+        XCTAssertFalse(SpotlightDetector.isSpotlightVisible(elements: home))
+        for bar in ["Search or Ask", "qamailaq - Ask Siri", "qqmailqq — Ask Siri"] {
+            let screen = [TapPoint(text: bar, tapX: 115, tapY: 88, confidence: 0.9)] + home
+            XCTAssertTrue(SpotlightDetector.isSpotlightVisible(elements: screen), bar)
+            XCTAssertFalse(SpotlightDetector.returnOpensApp(elements: screen, name: "qqmailqq"), bar)
+        }
+        let results = [TapPoint(text: "weather - Open", tapX: 103, tapY: 89, confidence: 0.9),
+                       TapPoint(text: "Weather", tapX: 64, tapY: 220, confidence: 0.9),
+                       TapPoint(text: "Drive Weather", tapX: 138, tapY: 220, confidence: 0.9)]
+        XCTAssertTrue(SpotlightDetector.returnOpensApp(elements: results, name: "Weather"))
+        XCTAssertEqual(BlockedAppTapGuard.returnCandidates(in: results, windowHeight: 779).first, "weather")
+    }
+
     /// iPhone 16, iOS 27, 2026-11-18: Settings ends on its own "Q Rechercher"
     /// field at the bottom edge. Read as the Home Screen, a tap on "Réseau
     /// cellulaire" was lifted to the icon above the label and opened Bluetooth.

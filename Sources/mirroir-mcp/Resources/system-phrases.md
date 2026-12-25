@@ -113,9 +113,15 @@ himself. A fragment is enough, and a screen that only mentions a password
 Other text that shows only while Spotlight covers the screen. The top-hit
 headings above count too. The search field's placeholder is the only text
 Spotlight adds when it opens as a bare field over the Home Screen (iOS 27,
-2026-11-16).
+2026-11-16). In English it is a bar at the top with the Home Screen still
+readable below, and a query with no result reads "query — Ask Siri" (iPhone,
+24 Dec 2026).
 
 - rechercher ou demander
+- search or ask
+- — ask siri
+- – ask siri
+- - ask siri
 - search in app
 - rechercher dans l'app
 - rechercher dans les apps
