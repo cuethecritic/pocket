@@ -115,6 +115,7 @@ Cue plans to buy a new Mac. An Apple Silicon Mac is the one upstream builds for 
 
 | Date | What changed | By |
 | --- | --- | --- |
+| 25 Dec 2026 | Motive commands planned (enter a line, a remark, the form, read a day; plan in Cue's project, approved "yes"). Decided: when a different line is already in the time slot, stop and ask. Step one on branch fresh-picture: a wait stops when the phone is picked up, and slow waits are measured in the debug log to find why the picture went stale. | Cue, with Claude |
 | 24 Dec 2026 | Gates instead of blocks (Cue: "NO BLOCKS", then "ok" to the table in docs/POCKET-GATES.md), built on branch pocket-gates with the folder-column fix. Supersedes the blocked list and the never-allowed taps in B2 and B3: they now ask him on the Mac. Waiting on CI, an attack pass and his "ship". | Claude |
 | 24 Dec 2026 | The gates shipped, then failed on Cue's Mac: no box seen, input let through. The box now uses `display dialog`, counts only a named button, refuses a yes under 0.7 s, and logs every answer (branch gate-box). | Claude |
 | 24 Dec 2026 | The new box passed on Cue's Mac: allow, decline and no answer. Fixed the English search bar (launch_app opened nothing) and the Finance folder asking (branch search-bar). His finance app names stay in his own settings, not here. | Claude |

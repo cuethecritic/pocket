@@ -5,6 +5,7 @@ Every change made since is listed here, newest first.
 
 | Date | Change |
 |---|---|
+| 25 Dec 2026 | wait_for (StepExecutorVisibility.swift, new WaitWatch.swift): stops after 3 seconds out of reach (phone picked up, window closed or minimized) and says the later steps did not run; a wait that is slow or runs out logs its looks, changes and whether the window was in front, without screen text, to find why the picture went stale on Cue's Mac on 24 Dec. |
 | 24 Dec 2026 | Gates (docs/POCKET-GATES.md): new OwnerGate.swift (the box on the Mac and standing yeses) and GateChecks.swift (the questions), PermissionPolicyGates.swift (gatedApps, message apps; name matching moved here from PermissionPolicy.swift). BlockedAppTapGuard asks for guarded words and possible sends and reads the screen again after a yes; LookOnlyGuard asks for look-only apps and unknown screens; app opening goes through GateChecks.open. The stdio server sets the asker; serve and tests refuse as before. SpringBoardRecognizer: a 30-point column tolerance, for text inside icons. |
 | 24 Dec 2026 | OwnerGate.swift: the box is `osascript`'s `display dialog` instead of `CFUserNotificationDisplayAlert`, which let input through on Cue's Mac with no box seen; every answer is logged. |
 | 24 Dec 2026 | system-phrases.md: the English search bar ("Search or Ask", "— Ask Siri"); pressHome presses again while the bar covers the Home Screen; isGated matches names more closely and a folder label is not an app. |

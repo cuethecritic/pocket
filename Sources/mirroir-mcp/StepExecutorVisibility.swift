@@ -30,15 +30,26 @@ extension StepExecutor {
         let initialPollUs: useconds_t = 200_000
         let maxPollUs: useconds_t = 2_000_000
         var currentPollUs = initialPollUs
+        var watch = WaitWatch()
 
         while CFAbsoluteTimeGetCurrent() < deadline {
             if call.isCancelled {
                 return StepResult(step: step, status: .failed, message: StepExecutor.cancelledMessage,
                                   durationSeconds: elapsed(startTime))
             }
-            if let describeResult = describer.describe(),
-               ElementMatcher.isVisible(label: label, in: describeResult.elements) {
+            let look = describer.describe()
+            watch.saw(look?.elements.map(\.text), inFront: bridge.isFrontmost())
+            if let look, ElementMatcher.isVisible(label: label, in: look.elements) {
+                logWait(watch, found: true, startTime: startTime)
                 return StepResult(step: step, status: .passed, message: nil,
+                                  durationSeconds: elapsed(startTime))
+            }
+            let state = bridge.getState()
+            if watch.isUnreachable(state, now: CFAbsoluteTimeGetCurrent()) {
+                let block = (bridge as? any MenuActionCapable)?.sessionBlock()
+                return StepResult(step: step, status: .failed,
+                                  message: WaitWatch.unreachableMessage(
+                                      targetName: bridge.targetName, state: state, block: block),
                                   durationSeconds: elapsed(startTime))
             }
             usleep(currentPollUs)
@@ -47,15 +58,34 @@ extension StepExecutor {
 
         // Final check after deadline
         let last = describer.describe()
+        watch.saw(last?.elements.map(\.text), inFront: bridge.isFrontmost())
         if let last, ElementMatcher.isVisible(label: label, in: last.elements) {
+            logWait(watch, found: true, startTime: startTime)
             return StepResult(step: step, status: .passed, message: nil,
                               durationSeconds: elapsed(startTime))
         }
+
+        // Read once more right away, for the log only: a picture that changes now
+        // but not during the wait had stopped updating. The step still fails.
+        usleep(WaitWatch.quickLookDelayUs)
+        let quick = describer.describe()
+        let counted = watch
+        let changed = watch.saw(quick?.elements.map(\.text), inFront: false)
+        logWait(counted, found: false, startTime: startTime, quickLookChanged: changed)
 
         return StepResult(step: step, status: .failed,
                           message: "Timed out waiting for \"\(label)\" after \(timeoutSeconds)s"
                               + (last?.fallbackNote ?? ""),
                           durationSeconds: elapsed(startTime))
+    }
+
+    /// Record what a slow or failed wait saw, so a picture that stopped
+    /// updating can be told from text that never came. No screen text is logged.
+    private func logWait(_ watch: WaitWatch, found: Bool, startTime: CFAbsoluteTime,
+                         quickLookChanged: Bool? = nil) {
+        let seconds = elapsed(startTime)
+        guard !found || seconds >= WaitWatch.loggedFromSeconds else { return }
+        DebugLog.record("wait", watch.summary(found: found, seconds: seconds, quickLookChanged: quickLookChanged))
     }
 
     func executeAssertVisible(label: String, startTime: CFAbsoluteTime) -> StepResult {
