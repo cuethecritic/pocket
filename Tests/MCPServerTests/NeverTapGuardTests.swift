@@ -171,10 +171,10 @@ final class NeverTapGuardTests: XCTestCase {
 
     func testAnotherKnownAppHasNoAskFirstWordsButAnUnknownAppHasThemAll() {
         XCTAssertEqual(FrontApp.app("Maps").askFirstWords(policy), [])
-        XCTAssertEqual(Set(FrontApp.unknown.askFirstWords(policy)), ["certify", "agree", "send"])
+        XCTAssertEqual(Set(FrontApp.unknown.askFirstWords(policy)), ["certify", "agree", "send", "sign"])
         let extra = PermissionPolicy(skipPermissions: false,
                                      config: PermissionConfig(askFirst: ["motive": ["submit"]]))
-        XCTAssertEqual(FrontApp.app("Motive").askFirstWords(extra), ["certify", "agree", "send", "submit"])
+        XCTAssertEqual(FrontApp.app("Motive").askFirstWords(extra), ["certify", "agree", "send", "sign", "submit"])
     }
 
     // MARK: - Found by the attack pass (22 Dec 2026)
@@ -214,7 +214,7 @@ final class NeverTapGuardTests: XCTestCase {
     /// launch_app opens Spotlight's top hit, so a near-miss name still opens Motive.
     func testANearMissNameKeepsMotivesAskFirstWords() {
         for name in ["Motive.", "motive ", "Motiv", "MOTIVE"] {
-            XCTAssertEqual(FrontApp.app(name).askFirstWords(policy), ["certify", "agree", "send"], name)
+            XCTAssertEqual(FrontApp.app(name).askFirstWords(policy), ["certify", "agree", "send", "sign"], name)
         }
     }
 }

@@ -11,7 +11,7 @@ A gate is a box on the Mac's screen. Pocket holds the input, shows what is about
 | A full sideways swipe over a row in a message app, which can archive or delete | Every time, or the same "Allow for now" as delete |
 | A control holding a money, delete or sign-out word (built in, plus `skipElements`) | Every time |
 | Delete, remove, erase or (in a message app) trash, when the app is known, and a control with no text in a mail app, which may be the bin | Every time, or "Allow for now": one hour, that app only. Never offered for "account", "all" or a control that also holds a money word, and it never covers a send |
-| Motive's certify, agree and send, and other `askFirst` words | Every time |
+| Motive's certify, sign, agree and send, its dispatcher chat's send button and Return, and other `askFirst` words | Every time |
 | The first input in a look-only app (Comdata, Sidekick, EFS) | Once per session |
 
 ## How it holds

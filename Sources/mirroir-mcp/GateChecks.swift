@@ -164,6 +164,18 @@ enum GateChecks {
     /// Where Gmail's and Outlook's quick reply sends: right of and below these fractions.
     static let quickReplyArea = CGPoint(x: 0.7, y: 0.5)
 
+    /// Where the send button sits in an app that only holds a chat: right of and below these fractions.
+    static let chatInsideSendArea = CGPoint(x: 0.8, y: 0.3)
+
+    /// The tabs of a day in Motive's log, whose round + button sits where a chat sends.
+    static let logDayTabs = ["log", "form", "sign", "inspection"]
+
+    /// Whether the screen shows a day of the duty log, not a chat.
+    static func showsLogDay(_ elements: [TapPoint]) -> Bool {
+        let texts = Set(elements.map { SystemPhrases.fold($0.text).trimmingCharacters(in: .whitespaces) })
+        return logDayTabs.allSatisfy(texts.contains)
+    }
+
     /// How a text begins that only a message being written shows, in a message
     /// app or in a share sheet over another app.
     static let composeMarks = ["cc/bcc", "subject", "to:", "new message", "new imessage", "imessage", "text message"]
@@ -201,11 +213,15 @@ enum GateChecks {
     /// button. An app whose name is not exactly a known one gets every area.
     static func maySend(at point: CGPoint, elements: [TapPoint], windowSize: CGSize, front: FrontApp) -> Bool {
         let app = front.name ?? "", composing = isComposing(elements)
-        guard composing || PermissionPolicy.isMessageApp(app) else { return false }
+        let holdsChat = PermissionPolicy.holdsChat(app)
+        guard composing || holdsChat || PermissionPolicy.isMessageApp(app) else { return false }
         let near = NeverTapGuard.candidates(at: point, in: elements)
         if near.contains(where: { NeverTapGuard.matchedWord(in: $0.text, words: sendWords) != nil }) { return true }
         if isOnText(point, elements: elements) { return false }
         let x = point.x / max(windowSize.width, 1), y = point.y / max(windowSize.height, 1)
+        if holdsChat, !composing {
+            return x >= chatInsideSendArea.x && y >= chatInsideSendArea.y && !showsLogDay(elements)
+        }
         let isMail = AppNameKey.contains(PermissionPolicy.mailApps, app)
         let isChat = !isMail && AppNameKey.contains(PermissionPolicy.messageApps, app)
         if !isMail, y >= chatTop { return true }

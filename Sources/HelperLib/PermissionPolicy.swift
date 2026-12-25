@@ -244,9 +244,10 @@ public struct PermissionPolicy: Sendable {
 
     /// Per app, words of controls only the owner taps. Motive's certify and
     /// dispatcher-message buttons put his signature on a legal record or reach
-    /// another person (owner's decision, 22 Dec 2026). Matched as whole words.
+    /// another person (owner's decision, 22 Dec 2026). The button that certifies a
+    /// day reads "Sign Log" (his phone, 24 Dec 2026). Matched as whole words.
     public static let defaultAskFirst: [String: [String]] = [
-        "Motive": ["certify", "agree", "send"],
+        "Motive": ["certify", "agree", "send", "sign"],
     ]
 
     /// The ask-first words for `app` (case-insensitive): the defaults, then

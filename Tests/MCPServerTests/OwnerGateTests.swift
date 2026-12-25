@@ -420,6 +420,37 @@ final class OwnerGateTests: XCTestCase {
         }
     }
 
+    // MARK: - Motive, as read on Cue's phone
+
+    func testMotivesSignLogAsksEveryTimeAndTheAppsRealNameCounts() {
+        let sign = [el("WED | DEC 23", 174, 103), el("I hereby certify that my data entries", 175, 188), el("Sign Log", 175, 266)]
+        let owner = Owner()
+        let gate = owner.gate(.allowForNow)
+        for app in ["Motive", "Motive Driver"] {
+            XCTAssertNil(tap(.label("Sign Log"), [sign], app: app, gate: gate))
+            XCTAssertNil(tap(.point(CGPoint(x: 175, y: 266)), [sign], app: app, gate: gate))
+        }
+        XCTAssertEqual(owner.questions.count, 4)
+        XCTAssertNil(owner.questions.last?.grant, "no standing yes for a signature")
+    }
+
+    func testMotivesChatAsksToSendAndTheLogDoesNot() {
+        let w = Double(size.width), h = Double(size.height)
+        let send = CGPoint(x: w * 0.92, y: h * 0.93)
+        let chat = [el("Rheiane Grenell", w * 0.5, h * 0.13), el("Is the Fresno unit ready", w * 0.4, h * 0.93)]
+        let day = [el("Log", w * 0.14, h * 0.19), el("Form", w * 0.38, h * 0.19), el("Sign", w * 0.62, h * 0.19),
+                   el("Inspection", w * 0.86, h * 0.19), el("Off Duty", w * 0.18, h * 0.4)]
+        let owner = Owner()
+        let gate = owner.gate(.decline)
+        XCTAssertNil(tap(.point(send), [day], app: "Motive Driver", gate: gate), "the + that adds an entry")
+        XCTAssertNil(tap(.point(CGPoint(x: w * 0.18, y: h * 0.4)), [day], app: "Motive Driver", gate: gate))
+        XCTAssertTrue(owner.questions.isEmpty)
+        XCTAssertNotNil(tap(.point(send), [chat], app: "Motive Driver", gate: gate))
+        XCTAssertEqual(owner.questions.count, 1)
+        XCTAssertTrue(owner.questions.first?.title.contains("Send in Motive") == true)
+        XCTAssertTrue(PermissionPolicy.returnMaySend("Motive Driver"))
+    }
+
     // MARK: - Look-only apps
 
     func testALookOnlyAppAsksOnceAndAnUnknownScreenIsRefused() {

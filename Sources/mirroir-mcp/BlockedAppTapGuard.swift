@@ -380,7 +380,8 @@ enum BlockedAppTapGuard {
         }
         if let reason = screen.unfitForSafetyCheck { return SecretScreenGuard.unreadableRefusal(reason: reason) }
         if SecretScreenGuard.showsSecretEntry(screen.elements) { return SecretScreenGuard.keyRefusal }
-        let app = front.name ?? GateChecks.unnamedApp, inMessages = PermissionPolicy.isMessageApp(app)
+        let app = front.name ?? GateChecks.unnamedApp
+        let inMessages = PermissionPolicy.isMessageApp(app) || PermissionPolicy.holdsChat(app)
         let composingElsewhere = !inMessages && GateChecks.isComposing(screen.elements)
         let returnSends = pressesReturn && (composingElsewhere || PermissionPolicy.returnMaySend(app))
         if returnSends || ((inMessages || composingElsewhere) && GateChecks.maySendChord(chord)) {

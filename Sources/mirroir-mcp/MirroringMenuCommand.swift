@@ -123,6 +123,13 @@ enum MirroringMenuCommand: String, CaseIterable {
             }
             DebugLog.log(homeScreen.toolName, "after Home press \(attempt), "
                 + (spotlightShows ? "Spotlight still shows" : "the screen did not change"))
+            // Home can leave a search bar holding a query where it is (his iPhone,
+            // 24 Dec 2026). One Escape clears the query, a second closes the bar.
+            if spotlightShows, attempt < homePressAttempts {
+                for _ in 0 ..< InputSimulation.spotlightEscapePresses {
+                    _ = input.pressKey(keyName: "escape", modifiers: [])
+                }
+            }
             before = after
         }
         guard spotlightShows else { return .unchanged(presses: homePressAttempts) }

@@ -70,9 +70,18 @@ extension PermissionPolicy {
         !AppNameKey.contains(notMessageApps, app) && messageApps.contains { appNamesClose($0, app) }
     }
 
+    /// Apps that are more than a chat but hold one: Motive's dispatcher messages,
+    /// whose send button shows no text.
+    static let chatInsideApps = ["Motive"]
+
+    /// Whether `app` holds a chat beside its other screens.
+    public static func holdsChat(_ app: String) -> Bool {
+        chatInsideApps.contains { appNamesClose($0, app) }
+    }
+
     /// Whether Return in `app` may send what was typed. In a mail app it starts a line.
     public static func returnMaySend(_ app: String) -> Bool {
-        isMessageApp(app) && !AppNameKey.contains(mailApps, app)
+        (isMessageApp(app) && !AppNameKey.contains(mailApps, app)) || holdsChat(app)
     }
 
     /// Whether two app names could open the same app from Spotlight: the same
